@@ -1,0 +1,18 @@
+id: probability-and-statistics-boss
+passMark: 0.8
+timeLimitSeconds: 900
+quizItems:
+  - conditional-dice
+  - predict-bayes
+  - base-rate-reason
+  - linearity-of-expectation
+  - predict-variance
+  - bessel-why
+  - spot-bug-naive-variance
+  - spot-bug-no-normalise
+  - p-value-meaning
+  - multiple-comparisons
+challenges:
+  - bayes-update
+  - running-stats
+interleaveFrom: []

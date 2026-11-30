@@ -1,0 +1,43 @@
+- question: "A test for a rare disease is 90 percent sensitive with a 9 percent false positive rate, and 1 percent of people have the disease. A patient tests positive. What is the probability they are sick, and why is it not 90 percent?"
+  modelAnswer: "Use Bayes rule with the law of total probability. The chance of a positive is 0.9 * 0.01 + 0.09 * 0.99 = 0.0981, and the sick share of that is 0.009 / 0.0981, about 0.0917. It is not 90 percent because 90 percent is the probability of a positive given sick, and the question asks the reverse. The healthy group is 99 times larger, so its false positives (about 891 per 10,000 people) outnumber the true positives (about 90). A second independent positive would raise the probability to about 50 percent."
+  followUps: ["How would the answer change if the disease affected 10 percent of people?", "How is this the same as precision in a classifier?"]
+
+- question: "Explain independence, and the difference between independent and mutually exclusive events."
+  modelAnswer: "Two events are independent if P(A and B) = P(A) * P(B), which is the same as saying that knowing B does not change the probability of A. Mutually exclusive events cannot both happen, so P(A and B) = 0. If both have positive probability, they cannot be independent, because knowing one happened tells you the other did not. Independence is also what lets variances of sums add and lets us multiply likelihoods of separate data points."
+  followUps: ["Give an example of events that are dependent but not exclusive.", "What does conditional independence mean?"]
+
+- question: "What is linearity of expectation and why is it useful?"
+  modelAnswer: "E[X + Y] = E[X] + E[Y] and E[cX] = cE[X], and this holds whether or not X and Y are independent. It lets you find an expected value by splitting a hard quantity into simple pieces, such as the expected number of heads in n flips being n times p without counting any cases. The variance of a sum does not split this way unless the variables are independent or uncorrelated."
+  followUps: ["How would you compute the expected number of matches when n letters are put in n envelopes at random?", "Why does the variance of a sum need independence but the mean does not?"]
+
+- question: "Why does the sample variance divide by n - 1?"
+  modelAnswer: "The sample mean is computed from the same data, and it is the point that minimises the sum of squared distances, so those distances are on average smaller than the distances to the true mean. The estimate would be too small by a factor of (n - 1) / n. Dividing by n - 1 (Bessel's correction) removes the bias on average. One degree of freedom was used up estimating the mean. For large n the difference is negligible, and in libraries it is controlled by ddof: Python's statistics.variance uses n - 1, pvariance uses n and NumPy var defaults to ddof=0."
+  followUps: ["Is the sample standard deviation unbiased after Bessel's correction?", "When would you use ddof=0 on purpose?"]
+
+- question: "How do you compute a running mean and variance over a data stream, and why not use the sum of squares formula?"
+  modelAnswer: "Use Welford's update. Keep the count, the mean and M2, the sum of squared deviations from the current mean. For each new value update the mean by the difference divided by the count, and add the product of the old and new differences to M2. Variance is M2 divided by n or n - 1. The formula E[x^2] - E[x]^2 subtracts two nearly equal huge numbers and loses all precision when the mean is large compared with the spread. Two partial summaries can also be merged with the parallel formula of Chan et al., which is how distributed jobs combine results."
+  followUps: ["How do you merge two partial results?", "What happens to the algorithm if a NaN arrives in the stream?"]
+
+- question: "Explain maximum likelihood estimation and how it connects to cross-entropy loss."
+  modelAnswer: "Maximum likelihood chooses the parameters that make the observed data most probable. For independent examples the likelihood is a product of probabilities, so we take the log to get a sum, and minimise the negative log-likelihood. For a classifier the negative log of the probability given to the true class, averaged over the data, is the cross-entropy loss. So training a classifier with cross-entropy is maximum likelihood estimation. It gives a single best guess and says nothing about confidence in that guess, and it can overfit with little data."
+  followUps: ["What is the maximum likelihood estimate for a coin with 7 heads in 10 flips?", "What does the loss do when the model is confidently wrong?"]
+
+- question: "What does a p-value mean, and what are three ways people misread it?"
+  modelAnswer: "A p-value is the probability, assuming the null hypothesis, of seeing data at least as extreme as what was observed. It is not the probability that the null is true, not the probability that the result is a fluke, and not a measure of effect size or importance. A tiny effect can be highly significant with enough data, and a 0.05 threshold is a convention. I would report the effect size with a confidence interval and say how many comparisons were made."
+  followUps: ["How does a confidence interval differ from a credible interval?", "What is the multiple comparisons problem?"]
+
+- question: "You run an A/B test and the dashboard shows p = 0.04 on day 3. Should you ship it?"
+  modelAnswer: "Not on that evidence alone. If the sample size was not fixed in advance and people have been checking the dashboard daily, repeated looks inflate the false positive rate above the nominal 5 percent. I would check how many metrics and segments were examined (multiple comparisons), whether the effect size is practically meaningful, whether the randomisation unit matches the analysis unit, and whether a pre-planned sample size or a sequential method was used. Then I would wait for the planned sample, or use a method designed for continuous monitoring."
+  followUps: ["How would you pick the sample size in advance?", "What is the Bonferroni correction and when is it too strict?"]
+
+- question: "Why should you work with log-probabilities, and what is log-sum-exp?"
+  modelAnswer: "Probabilities of whole sequences or datasets are products of many small numbers, which underflow to 0.0 in floating point, while the sum of their logs is a normal number. When you must add probabilities that are stored as logs, naive exponentiation underflows again, so log-sum-exp subtracts the maximum first: log(sum exp(x_i)) = m + log(sum exp(x_i - m)). Then the largest term becomes exp(0) = 1 and nothing overflows or vanishes. Libraries provide this as logsumexp, and it is also how a stable softmax and cross-entropy are computed."
+  followUps: ["How does the same idea make softmax stable?", "What is log1p for?"]
+
+- question: "A fraud model is 99.5 percent accurate. Is that good?"
+  modelAnswer: "It depends on the base rate. If fraud is 0.5 percent of cases, a model that always says not fraud is 99.5 percent accurate and useless. I would ask for precision and recall on the fraud class, the confusion matrix, and a comparison with the majority baseline. Then I would check calibration if the probabilities are used to set thresholds with different costs for false positives and false negatives."
+  followUps: ["How would you choose a decision threshold?", "What is a precision-recall curve?"]
+
+- question: "What is calibration, and how would you check and improve it?"
+  modelAnswer: "A model is calibrated if among the cases where it predicts probability p, about a fraction p are positive. You check it by binning predictions and comparing predicted with observed frequencies (a reliability diagram). Guo et al. reported that modern deep networks are often miscalibrated and that temperature scaling, one parameter fitted on held-out data, works well as a simple fix on the datasets they tested. Conformal prediction is another approach, giving prediction sets with a stated coverage under assumptions about the data."
+  followUps: ["Can a model be accurate and badly calibrated?", "What assumption does conformal prediction rely on?"]

@@ -1,0 +1,39 @@
+- mistake: "Ignoring the base rate (the prior) when reading a test result or a classifier alert."
+  why: "P(sick | positive) is not P(positive | sick). When the condition is rare, the healthy group is so large that even a small false positive rate produces more false alarms than true positives. 90 percent sensitivity at 1 percent prevalence and 9 percent false positives gives about 9 percent."
+  detect: "Someone quotes only the sensitivity or the accuracy. Ask: how common is the thing, and how many of the flagged cases are real? Count it out in a table of 10,000 people."
+
+- mistake: "Treating independent and disjoint as the same thing, or multiplying probabilities of events that are not independent."
+  why: "Independent means P(A and B) = P(A) * P(B). Disjoint events have P(A and B) = 0, so they are strongly dependent. Multiplying P(A) * P(B) for related events (two symptoms of the same illness, two photos of the same patient) gives the wrong joint probability."
+  detect: "Ask whether knowing A changes the chance of B. If yes, use P(A and B) = P(A | B) * P(B) instead of the plain product."
+
+- mistake: "Using the population variance (divide by n) on a small sample, or the sample variance on a whole population, without noticing which one the library defaults to."
+  why: "Python's statistics.variance divides by n - 1 and pvariance by n. NumPy's var defaults to ddof=0, which divides by n. Libraries disagree, so the same data gives different numbers."
+  detect: "Compare with a hand calculation on [2, 4, 6]: the sum of squared deviations is 8, so 8/3 = 2.667 (population) and 8/2 = 4 (sample). Write ddof explicitly every time."
+
+- mistake: "Computing variance as the mean of squares minus the square of the mean."
+  why: "The two terms are huge and nearly equal when the mean is large compared with the spread, so rounding wipes out the answer, and it can even come out negative. For 1e9 + 4, 1e9 + 7, 1e9 + 13 and 1e9 + 16 the naive formula gives 0.0 instead of 22.5."
+  detect: "Test with values shifted by a large constant, since variance should not change when every value moves by the same amount. Use Welford's update or a two-pass formula."
+
+- mistake: "Multiplying many small probabilities instead of adding their logs."
+  why: "A product of a thousand probabilities of 0.01 is 1e-2000, which a 64-bit float stores as exactly 0.0. Likelihoods of whole datasets and sequences are products like this, and once the value hits 0.0 all information is gone."
+  detect: "A likelihood prints 0.0 or a log of it raises a math domain error. Work in log space, add logs, and use log-sum-exp when you must add probabilities."
+
+- mistake: "Reading a p-value as the probability that the hypothesis is true, or that the result is a fluke."
+  why: "A p-value is the chance of data at least this extreme if the null hypothesis were true. It does not give the probability of the null, does not measure effect size, and a threshold such as 0.05 is a convention."
+  detect: "Check how the sentence is phrased. If it starts with 'there is a 3 percent chance that the hypothesis...' it is probably wrong. Report the effect size and an interval too."
+
+- mistake: "Testing many things, or peeking at a running A/B test, and reporting only the one that came out significant."
+  why: "With 20 independent tests at the 5 percent level and no real effect, the chance of at least one false positive is about 64 percent. Stopping a test the first time it looks good has a similar effect."
+  detect: "Count how many comparisons were looked at, not only the ones reported. Fix the metric and the sample size in advance, or correct for the number of tests."
+
+- mistake: "Judging a model on the data it was trained on, or letting test data leak into training choices."
+  why: "A flexible model can memorise noise, so training error is too optimistic. If you tune settings by looking at the test set, the test set stops being an honest estimate of future performance."
+  detect: "Training score is much better than validation score, or the test score was looked at more than once. Keep a test set untouched until the end."
+
+- mistake: "Using accuracy on an imbalanced problem."
+  why: "If 99 percent of cases are negative, always predicting negative is 99 percent accurate and finds nothing. The base rate dominates the accuracy number."
+  detect: "Compare with the baseline of always predicting the majority class, and report precision and recall for the rare class."
+
+- mistake: "Using one seed, or none, and treating a single run as the truth."
+  why: "Random starts, shuffles and splits change results. One lucky run can look like an improvement. Seeding functions may also change between library versions, so a seed is not a permanent guarantee."
+  detect: "Rerun with several seeds and look at the spread. Record the seed and library versions with every result."

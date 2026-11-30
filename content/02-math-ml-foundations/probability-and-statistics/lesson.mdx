@@ -1,0 +1,561 @@
+---
+id: probability-and-statistics
+title: Probability and statistics
+realm: 2
+zone: Calculus for learning
+prerequisites: []
+estimatedMinutes: 160
+verifiedOn: 2026-11-30
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "Probability gives each event a number from 0 to 1, and the probabilities of all the possible outcomes add up to 1. Conditional probability P(A | B) is the chance of A once you know B happened. Two events are independent when knowing one tells you nothing about the other, which means P(A and B) = P(A) * P(B)."
+  - "Bayes rule turns a test result around: P(H | E) = P(E | H) * P(H) / P(E), where P(E) comes from the law of total probability (add up P(E | H) * P(H) over every hypothesis). The prior P(H), the base rate, matters as much as the test. A 90 percent accurate test for a 1 percent condition still leaves a positive patient only about 9 percent likely to be sick."
+  - "A random variable turns outcomes into numbers. Its expectation is the probability-weighted average, and it is linear: E[X + Y] = E[X] + E[Y] always, even when X and Y depend on each other. Variance measures spread around the mean, and for independent variables the variances add. The Bernoulli, binomial and normal distributions are the three you will meet first."
+  - "A sample is a small piece of a bigger population. The sample mean estimates the population mean, and its standard error is about the standard deviation divided by the square root of n, so you need four times the data to halve the noise. Dividing the sum of squared deviations by n - 1 instead of n (Bessel's correction) removes the bias that comes from measuring spread around the sample's own mean."
+  - "Maximum likelihood picks the parameters that make the data you saw most probable. For classification the negative log-likelihood of the true class is the cross-entropy loss that models are trained with, so a model that puts probability 0.01 on the right answer is punished far more than one that puts 0.5."
+coreComplexity:
+  - "Running statistics cost O(1) memory and O(1) time per value if you use Welford's update, instead of storing the data. Two partial summaries (count, mean, sum of squared deviations) can be merged in O(1), which is what lets a computation be split across many machines and combined."
+  - "Standard error shrinks like 1 over the square root of n. Ten times as much data buys only about 3.2 times less noise, so the last bit of precision is expensive. This is the same reason an A/B test needs a lot of traffic to detect a small change."
+  - "Multiplying many probabilities underflows: 1000 probabilities of 0.01 multiply to 1e-2000, which a float stores as exactly 0.0. Adding their logs gives about -4605.17 with no trouble. Log-sum-exp lets you add probabilities in log space without leaving it."
+  - "Testing many things at once inflates false alarms. With 20 independent tests each run at the 5 percent level and no real effect anywhere, the chance of at least one false positive is 1 - 0.95^20, about 64 percent. Looking at an A/B test repeatedly and stopping when it looks good does the same thing in disguise."
+  - "Floating point variance can fail badly. The shortcut E[x^2] - E[x]^2 subtracts two huge, nearly equal numbers, so values like 1e9 + 4 can give a variance of 0 or even a negative number. Welford's update subtracts small deviations instead and keeps its digits."
+explainItBack:
+  prompt: "In 3 to 5 sentences, explain to a friend why a positive result on a 90 percent accurate medical test can still mean you are probably healthy. Use the idea of a base rate, and say what number you would compute."
+  rubric:
+    - "Names the base rate (the prior): the condition is rare, so most of the people tested are healthy, and even a small false positive rate applied to that big healthy group produces many false alarms."
+    - "States Bayes rule in words or symbols: the probability of being sick given a positive result is the chance of a positive among the sick times the prior, divided by the total chance of a positive (law of total probability over sick and healthy)."
+    - "Gives or reproduces a worked count or number, for example 1 percent prevalence, 90 percent sensitivity and 9 percent false positives gives about 9 percent, and notes that a second independent test changes the answer a lot."
+miniGame: none-yet
+bossId: probability-and-statistics-boss
+---
+
+# Probability and statistics
+
+> **Realm 2, Mathematics & ML Foundations.** Guide: *Mira*, the lantern-bearer
+> of the Loss Mountains (an original AIForge character). The fog on the
+> mountains is not an enemy. It is uncertainty, and Mira's lantern does not
+> remove it. It tells her how thick it is.
+
+[Derivatives and gradients](/quests/derivatives-and-gradients/) and
+[Gradient Descent](/quests/gradient-descent/) taught you how a model moves
+downhill. This quest teaches you what a model is *uncertain about* and how to
+measure it. The loss you will minimise is made of probabilities, and every
+claim like "model A beats model B" is a statistical claim.
+
+<Callout type="note" title="Honest about the browser">
+The code editor on this site runs plain Python in your browser (Pyodide). NumPy
+is not loaded in this site's runner, so the challenges use the standard library
+only (dicts, floats and a small class). NumPy snippets below are read-only
+samples marked *NOT RUNNABLE HERE*. Try them on your own computer.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**Probability is a number for "how likely".** 0 means it cannot happen, 1 means
+it must, and 0.5 is a fair coin. List every outcome that could happen and their
+probabilities add up to 1, because something has to happen.
+
+**New information changes the odds.** The chance it rains today might be 20
+percent. Once you see dark clouds, the chance is higher. This is *conditional
+probability*, "the chance of this, given that". Almost everything useful in
+machine learning is of this kind: the chance this email is spam, *given* its
+words.
+
+**Bayes rule is how you update a belief.** Start with how likely you thought
+something was (the *prior*). See some evidence. End with a new, better belief (the
+*posterior*). The surprise of the quest is that the prior matters a lot. Imagine
+a rare disease and a test that is right 90 percent of the time. Most people
+guess a positive result means you are 90 percent likely to be sick. The real
+answer, for a disease that 1 person in 100 has, is about 9 percent. We will count
+it out in L2.
+
+**An average of a lot of noisy things is calm.** One coin flip tells you almost
+nothing. A thousand flips tell you the coin's bias quite well. That is why
+we train on big datasets, and why there is a square root in how fast the noise
+shrinks.
+
+**Learning is guessing the best story.** Given data, which settings of the model
+make this data least surprising? That is *maximum likelihood*, and it is what the
+loss function in a classifier measures.
+
+**And data can lie to you.** A model can memorise the noise in its training data
+and look brilliant there, then fail on new data. Telling real signal from lucky
+noise is what statistics is for.
+
+<Callout type="warn" title="Where the picture breaks">
+Probabilities in textbooks are tidy. Real data has missing values, drift over
+time and measurements that are not independent (all the photos from one patient
+are related). Most formulas below assume the draws are independent and come from
+the same source. When they do not, the numbers still print, they just stop
+meaning what you think.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### Sample space, events and the axioms at a glance
+
+The **sample space** is the set of all outcomes. One die: `{1, 2, 3, 4, 5, 6}`.
+An **event** is a set of outcomes, such as "even" = `{2, 4, 6}`. If all six are
+equally likely, `P(even) = 3/6 = 0.5`.
+
+Three rules (the axioms, in the form most textbooks use) are enough to build
+everything else:
+
+1. A probability is never negative.
+2. The probability of the whole sample space is 1.
+3. For events that cannot happen together, the probability of "one or the other"
+   is the sum of their probabilities.
+
+A useful consequence: `P(not A) = 1 - P(A)`. For events that *can* overlap,
+`P(A or B) = P(A) + P(B) - P(A and B)`, because adding double counts the overlap.
+
+### Conditional probability and independence
+
+`P(A | B)` is read "the probability of A given B". Among the outcomes where B
+happened, what fraction also have A?
+
+```
+P(A | B) = P(A and B) / P(B)        (when P(B) > 0)
+```
+
+Worked example. Roll two fair dice. Let B be "the sum is 8" (5 of 36 outcomes)
+and A be "the first die is 3" (one of those five is `3 + 5`). Then
+`P(A | B) = 1/5`, even though `P(A) = 1/6`. Knowing the sum changed the odds.
+
+Two events are **independent** if `P(A and B) = P(A) * P(B)`, which says that
+knowing B does not change the chance of A. Two separate coin flips are
+independent. "It rains" and "I carry an umbrella" are not.
+
+<Callout type="warn" title="Independent is not the same as disjoint">
+Disjoint events cannot both happen, so knowing one happened tells you the other
+did NOT. That is the opposite of independent, and a common mix-up.
+</Callout>
+
+### The law of total probability
+
+If the hypotheses `H1, H2, ...` cover every possibility and do not overlap, then
+the chance of some evidence E is the weighted sum:
+
+```
+P(E) = P(E | H1) * P(H1) + P(E | H2) * P(H2) + ...
+```
+
+"Split into cases, find the chance in each case, and weight by how likely the
+case is." It is the denominator of Bayes rule.
+
+### Bayes rule and the base rate
+
+```
+P(H | E) = P(E | H) * P(H) / P(E)
+```
+
+The medical test, counted out. Suppose 1 percent of people have a condition
+(prevalence), the test catches 90 percent of the sick (sensitivity) and wrongly
+flags 9 percent of the healthy (false positive rate). Take 10,000 people:
+
+| group | people | test positive |
+|---|---|---|
+| sick (1 percent) | 100 | 90 (90 percent) |
+| healthy (99 percent) | 9,900 | 891 (9 percent) |
+
+Of everyone who tests positive, `90 + 891 = 981`. Only 90 are sick:
+`90 / 981 = 0.0917`, about 9 percent. In Bayes notation, `0.9 * 0.01 = 0.009`
+divided by `0.009 + 0.09 * 0.99 = 0.0981` gives the same `0.0917`. (All my own
+arithmetic; the Dive into Deep Learning book has a diagnostic-testing example
+with the same lesson.)
+
+**Why the base rate matters.** The healthy group is so big that even a small
+false positive rate gives it more positives than the sick group. A test is not
+"90 percent right about you". It is a piece of evidence you combine with how
+common the thing was before.
+
+**Evidence can be stacked.** If the tests are independent given the true state,
+use the posterior as the new prior. After a second positive test the chance
+of being sick goes from 0.0917 to about 0.5025 (my own arithmetic). Two positives
+changed the answer from "probably fine" to "a coin flip". The L3 challenge
+`update_many` does exactly this.
+
+A negative result: the same test, with probability 0.1 of a negative among the
+sick and 0.91 among the healthy, leaves `0.001 / (0.001 + 0.9009) = 0.0011`, about
+0.11 percent. Negative tests are very reassuring for a rare condition.
+
+<Step prompt="A spam filter flags 95 percent of spam and 2 percent of normal mail. 30 percent of all mail is spam. A message is flagged. What is the chance it is spam?">
+Spam and flagged: `0.30 * 0.95 = 0.285`. Normal and flagged:
+`0.70 * 0.02 = 0.014`. Total flagged: `0.299`. So
+`P(spam | flagged) = 0.285 / 0.299 = 0.953`, about 95 percent. Here the base rate
+helps the filter, because spam is common. Same maths, different prior.
+</Step>
+
+### Random variables, expectation and variance
+
+A **random variable** is a number that depends on chance: the value of a die, the
+number of heads in 10 flips, the height of a random person. Its **expectation**
+(mean) is the average of the values, each weighted by its probability:
+
+```
+E[X] = sum of  value * P(X = value)
+```
+
+A fair die: `(1 + 2 + 3 + 4 + 5 + 6) / 6 = 3.5`. It never shows 3.5, which is fine:
+expectation is the long-run average, not a typical single value.
+
+**Linearity of expectation.** `E[X + Y] = E[X] + E[Y]` and `E[c * X] = c * E[X]`,
+always, even when X and Y depend on each other. This is surprisingly powerful. The
+expected number of heads in 10 fair flips is `10 * 0.5 = 5` with no counting of
+cases, because each flip contributes 0.5 on average.
+
+**Variance** measures spread: `Var(X) = E[(X - mean)^2]`, the average squared
+distance from the mean. The **standard deviation** is its square root, in the
+original units. Two facts: `Var(c * X) = c^2 * Var(X)`, and for *independent* X
+and Y, `Var(X + Y) = Var(X) + Var(Y)`. (The first is true for any variables; the
+variance of a sum only splits like that if the variables are independent, or at
+least uncorrelated.) The d2l book states the same two points about expectation
+and independent variances.
+
+### Three distributions you will meet first
+
+**Bernoulli(p).** One yes/no trial: 1 with probability `p`, else 0. Mean `p`,
+variance `p * (1 - p)`. A single coin flip, or "is this email spam?".
+
+**Binomial(n, p).** The number of 1s in `n` independent Bernoulli trials. The
+chance of exactly `k` is `C(n, k) * p^k * (1 - p)^(n - k)`, where `C(n, k)` counts
+the ways to choose which `k` trials succeed. Mean `n * p`, variance
+`n * p * (1 - p)`. With `n = 10` and `p = 0.5`: `P(5 heads) = 252 / 1024 = 0.246`
+and `P(8 or more) = 56 / 1024 = 0.055` (my own arithmetic, using Python's
+`math.comb`).
+
+**Normal (Gaussian) with mean `mu` and standard deviation `sigma`.** The bell
+curve. About 68 percent of the probability lies within 1 standard deviation of the
+mean, about 95 percent within 2 and about 99.7 percent within 3 (I checked these
+with the error function). It matters because many small, independent effects add
+up to something close to a bell shape (next section).
+
+**Categorical and softmax (hedged).** A die with `k` faces is a *categorical*
+distribution: `k` probabilities that add up to 1. A classifier network usually
+turns its `k` raw scores into such probabilities with a function called
+**softmax**, which we meet properly in the deep learning realm (TODO-VERIFY
+against the Realm 4 quest before relying on the exact form).
+
+### The law of large numbers and the central limit theorem
+
+Both are statements about *averages of many draws*. In plain words (hedged; the
+careful versions have conditions):
+
+- **Law of large numbers.** As you average more independent draws, the average
+  settles near the true mean. The d2l book shows this with a simulation of
+  10,000 coin tosses where the running frequency settles toward the true
+  probability.
+- **Central limit theorem.** For many independent draws with finite variance, the
+  average is approximately normally distributed, whatever the shape of the original
+  data. The d2l page notes that roughly 95 percent of such averages fall within two
+  standard errors of the true mean. "Approximately" and "many" carry real
+  weight: heavy-tailed data needs a lot more draws.
+
+Both can fail for dependent data or for data with infinite variance (some
+extremely heavy-tailed quantities). Do not rely on them blindly.
+
+### Samples, populations and the standard error
+
+The **population** is everything you care about (all future customers). The
+**sample** is the part you measured. You compute statistics on the sample to
+estimate facts about the population.
+
+The **sample mean** `x_bar = (x1 + ... + xn) / n` estimates the population mean.
+How good is it? If each draw has standard deviation `sigma`, the mean of `n`
+independent draws has standard deviation `sigma / sqrt(n)`. This is the
+**standard error**. With `sigma = 10` and `n = 100` it is 1. To halve it you need
+`n = 400`: four times the data for half the noise.
+
+### Sample variance and Bessel's correction (why n - 1)
+
+Measure the spread of a sample around *its own* mean. The sample's own mean is the
+point that makes the squared distances smallest, so the spread is on average
+**too small** compared with the spread around the true mean. Dividing by `n - 1`
+instead of `n` corrects this on average. That is **Bessel's correction**.
+
+A case you can check by hand. A fair coin has values 0 and 1 with true variance
+`0.25`. Take samples of 2 flips: `(0,0)`, `(0,1)`, `(1,0)`, `(1,1)`, each equally
+likely. For a sample like `(0, 1)` the mean is 0.5 and the squared deviations
+add up to `0.25 + 0.25 = 0.5`. For `(0, 0)` and `(1, 1)` they add up to 0. Dividing
+by `n = 2` gives `0, 0.25, 0.25, 0` for the four samples, an average of `0.125`:
+half the true `0.25`. Dividing by `n - 1 = 1` gives `0, 0.5, 0.5, 0`, an average of
+`0.25`: exactly right.
+
+| divisor | name | Python `statistics` | NumPy |
+|---|---|---|---|
+| n | population variance | `pvariance` | `np.var(x)` (default `ddof=0`) |
+| n - 1 | sample variance | `variance` | `np.var(x, ddof=1)` |
+
+The Python docs say `variance` needs at least two data points and `pvariance`
+needs at least one. NumPy's `var` divides by `N - ddof` and defaults to `ddof=0`.
+**Rule of thumb:** if your data is a sample of something bigger, use `ddof=1`. If
+you really have the whole population, use `ddof=0`. In machine learning with
+large `n` the difference is tiny, but forgetting it in a small test is a common
+source of off-by-a-bit answers.
+
+### Maximum likelihood with a coin
+
+You flip a coin 10 times and see 7 heads. Which bias `p` makes that most likely?
+The **likelihood** of the data given `p` is `p^7 * (1 - p)^3`.
+
+| p | likelihood |
+|---|---|
+| 0.5 | 0.00098 |
+| 0.6 | 0.00179 |
+| 0.7 | 0.00222 |
+
+(Computed by me.) The likelihood peaks at `p = 0.7`, which is just the fraction of
+heads. **Maximum likelihood estimation (MLE)** picks the parameter that makes the
+data most probable. Because products of many probabilities get tiny, we maximise
+the **log-likelihood** instead (a sum). Maximising a log-likelihood is the same as
+minimising its negative, the **negative log-likelihood (NLL)**.
+
+Caution: with only 10 flips, 0.7 is an estimate with a lot of noise (its standard
+error is about `sqrt(0.7 * 0.3 / 10) = 0.14`). MLE gives the single best guess, not
+the confidence in it.
+
+### Cross-entropy as the training loss
+
+For a classifier, the model outputs a probability `q` for each class. For one
+example with true class `c`, the NLL is `-ln(q_c)`: the loss is small if the model
+put high probability on the truth.
+
+| probability given to the true class | loss `-ln(q)` |
+|---|---|
+| 0.9 | 0.105 |
+| 0.5 | 0.693 |
+| 0.1 | 2.303 |
+| 0.01 | 4.605 |
+
+(My own arithmetic.) Averaged over the data, this is the **cross-entropy loss**.
+Notice that being confidently wrong is punished hard. This is the loss that most
+classifiers, including the language models you will meet in Realm 6, are trained
+on (hedged: the exact form for each framework comes in Realm 4; TODO-VERIFY
+against the PyTorch documentation there). The point to hold on to is that "train
+the model" and "do maximum likelihood" are often the same sentence.
+
+### Overfitting: signal and noise
+
+Data = signal + noise. The *signal* repeats on new data. The *noise* does not. A
+model flexible enough to fit every wiggle fits the noise too: training error keeps
+falling while error on new data starts to rise. That gap is **overfitting**.
+
+The remedy begins with **honest measurement**. Split the data into a **training
+set** (to fit), a **validation set** (to choose settings) and a **test set** (touched
+once, at the end, for the final report). **Data leakage** is when information from
+the validation or test data sneaks into training, which makes your score look
+better than it will be in real life. The planned Realm 3 quest covers leakage in
+depth, so here we only note the rule: the test set must be data the model's
+builder had no way to learn from.
+
+### p-values and confidence intervals, carefully
+
+A **p-value** answers a specific question: *if there were no real effect (the
+"null hypothesis"), how often would I see a result at least this extreme just by
+chance?* A small p-value says the data would be surprising under "no effect".
+
+What a p-value is **not**:
+
+- not the probability that the null hypothesis is true;
+- not the probability that the result is a fluke;
+- not the size or the importance of the effect;
+- not proof, and "p < 0.05" is a convention, not a law of nature.
+
+The American Statistical Association published a statement on p-values in 2016
+that says similar things. Its six principles, as summarised in the ASA press
+release, are: a p-value can show how incompatible the data are with a stated
+model; it does not measure the probability that a hypothesis is true or that the
+data arose by chance alone; decisions should not rest only on passing a threshold;
+good inference needs full reporting; a p-value does not measure effect size or
+importance; and by itself it is not a good measure of evidence about a model.
+
+A **95 percent confidence interval** is built by a procedure that, if you repeated
+the whole experiment many times, would trap the true value in about 95 percent of
+the intervals. For a mean, with a large enough sample, a common approximation is
+`mean +/- 1.96 * standard error`. The wrong reading is "there is a 95 percent
+chance the true value is in *this* interval" (strictly, the true value is fixed;
+the interval is the random thing). Intervals also say nothing about bias in how the
+data was collected.
+
+---
+
+## L3. Build it
+
+Two challenges, both pure Python with no libraries. They run in the browser editor
+(Pyodide); you can also run `python tests.py <file>` locally with the
+`SUBMISSION` variable set, as in the other quests.
+
+1. **`bayes-update`**. Write `posterior(prior, likelihood)` where both arguments
+   are dicts from hypothesis name to a probability. Return a *new* dict with
+   `P(H | evidence)` that sums to 1. The rules are strict: the two dicts must have
+   exactly the same keys (the error names the differing keys), values must be a
+   number from 0 to 1 (a bool or NaN is rejected), the prior must sum to 1 within
+   `1e-9`, an empty prior is rejected, and evidence with probability exactly 0 raises
+   `ValueError` mentioning the evidence. Then write `update_many(prior, likelihoods)`
+   to apply a list of independent pieces of evidence in order. The tests check the
+   medical test (about 0.0917), a fair-versus-biased coin sequence, a three-way
+   case, that order of evidence does not matter, that a hypothesis with prior 0
+   stays 0, that certainty stays certain, and that long sequences do not underflow
+   (so you must normalise after each step).
+2. **`running-stats`**. Write a `RunningStats` class with `add`, `count`, `mean`,
+   `variance(ddof=0)`, `std(ddof=0)` and `merge(other)`. Use Welford's update, which
+   keeps a count, a mean and the sum of squared deviations, and Chan et al.'s
+   formula to merge two summaries into a new object. Zero values, `ddof=1` with
+   fewer than two values, any `ddof` other than 0 or 1, and non-finite or
+   non-number inputs raise `ValueError`. The tests include values such as
+   `1e9 + 4, 1e9 + 7, 1e9 + 13, 1e9 + 16`, whose population variance is exactly
+   22.5 and sample variance exactly 30, and which break the naive sum-of-squares
+   formula (it returns 0.0 on them in ordinary doubles, as I checked).
+
+Compare with the earlier quests: in the gradient descent quest the loss was
+handed to you. Here you see what many losses are made of.
+
+---
+
+## L4. Production reality
+
+### Numerical stability: work in logs
+
+Multiplying many probabilities is a trap. A thousand probabilities of 0.01
+multiply to `1e-2000`, and a Python float stores that as exactly `0.0`.
+The sum of their logs is `1000 * ln(0.01) = -4605.17` and is perfectly fine.
+Rule: **never multiply many small probabilities; add their logs.**
+
+The next trap is adding probabilities that you hold as logs. Say you have
+`log a = -1000` and `log b = -1001` and want `log(a + b)`. Calling `math.exp` on
+either gives `0.0` (underflow), so the naive answer is `log(0)`. The **log-sum-exp**
+trick factors out the biggest value:
+
+```
+log(exp(a) + exp(b)) = m + log(exp(a - m) + exp(b - m)),   m = max(a, b)
+```
+
+Here that is `-1000 + log(1 + exp(-1)) = -999.687`. Libraries ship this as a
+function (SciPy has `logsumexp`, PyTorch has `torch.logsumexp`; TODO-VERIFY the
+exact names against current docs before relying on them). Python's own
+`math.log1p(x)` computes `log(1 + x)` accurately for tiny `x`, according to the
+`math` docs.
+
+For running statistics, the equivalent lesson is Welford: do not subtract two big
+numbers when you can track small deviations. Python's `math.fsum` also sums floats
+with less rounding error than a plain loop.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+x = np.array([1e9 + 4, 1e9 + 7, 1e9 + 13, 1e9 + 16])
+print(np.var(x))             # 22.5   population variance (ddof=0 is the default)
+print(np.var(x, ddof=1))     # 30.0   sample variance
+# NumPy docs: float32 variance can be inaccurate on big arrays; pass dtype=np.float64.
+```
+
+### Class imbalance and base rates, again
+
+Bayes rule never left. If 99 percent of transactions are honest, a model that always
+says "honest" is 99 percent *accurate* and catches no fraud at all. Accuracy hides
+the base rate. Report **precision** (of those flagged, how many are real) and
+**recall** (of the real ones, how many were flagged), and always ask what fraction
+of the data is the rare class. The medical-test table in L2 is precision in disguise:
+90 of 981 flagged were truly sick.
+
+### Calibration at a glance
+
+A model is **calibrated** if, among the cases where it says "70 percent", about 70
+percent really are positive. Guo et al. (ICML 2017, arXiv 1706.04599) report that
+modern deep networks are often miscalibrated, and recommend temperature scaling, a
+one-parameter fix, as a simple post-hoc remedy that worked well on most datasets they
+tested. A model can have high accuracy and bad calibration, and for decisions that
+weigh costs (treat or not, block or not) the probabilities matter, not just the top
+label.
+
+### A/B testing pitfalls
+
+- **Peeking.** Checking the p-value every day and stopping when it dips below 0.05
+  inflates the false positive rate well above 5 percent. (Five fully independent
+  tests would give `1 - 0.95^5 = 0.23`. Repeated looks at growing data are
+  correlated, so the real figure is lower. I simulated two million experiments with
+  no real effect, looked after each of five equal blocks of data and counted a
+  "win" whenever |z| passed 1.96 at any look: about 14.2 percent of experiments
+  triggered, against 5.0 percent for a single look.) Decide the sample size in
+  advance or use a method designed for sequential looks.
+- **Multiple comparisons.** Test 20 metrics and, with no real effect anywhere, you
+  expect one to come out "significant" by chance: the chance of at least one is
+  `1 - 0.95^20 = 0.64`. Correct for it (for example Bonferroni, which divides the
+  threshold by the number of tests) or decide the one metric in advance.
+- **Significant is not important.** With enough traffic a 0.01 percent change gets
+  a tiny p-value. Look at the effect size and its interval.
+- **Unit of randomisation.** If you split by page view but users see several,
+  the draws are not independent and standard errors are too small.
+
+### Seeds and reproducibility
+
+Pseudo-random code is repeatable if you set the seed. The Python `random` docs say
+`random.seed(a)` initialises the generator so the same seed gives the same sequence,
+but they also warn that most of the module's algorithms and seeding functions may
+change between Python versions (the `random()` method itself is kept stable), and
+that these generators are not for security (use `secrets`). Habits that help: set
+and *log* the seed with every experiment, run important results with several seeds
+and report the spread, and never use one lucky seed as proof. Libraries such as
+NumPy and PyTorch have their own generators that need their own seeding, and GPU
+code can be non-deterministic on top of that (TODO-VERIFY per library).
+
+---
+
+## L5. Frontier
+
+Read these in order and look for the stated thing:
+
+1. Guo et al., *On Calibration of Modern Neural Networks* (arXiv 1706.04599).
+   Read for: what calibration means and why temperature scaling is such a short fix.
+2. Angelopoulos and Bates, *A Gentle Introduction to Conformal Prediction and
+   Distribution-Free Uncertainty Quantification* (arXiv 2107.07511). The abstract
+   says conformal prediction builds prediction sets around a model's outputs whose
+   guarantees do not depend on the data distribution or the model, for any
+   pre-trained model, and that the paper includes Python code samples. Read for: how
+   you get "this set contains the true answer 90 percent of the time" from a model you
+   do not trust.
+3. Mathematics for Machine Learning, chapter 6 (Probability and Distribution) and
+   chapter 8 (When Models Meet Data), and the *Think Bayes* book by Allen Downey for
+   Bayesian thinking with code.
+
+**Bayesian deep learning and uncertainty (hedged).** The idea is to keep a
+*distribution* over a network's weights instead of one set of values, so the model
+can say "I am not sure". I understand that exact inference is out of reach for large
+networks, so practical methods approximate it (for example by averaging several
+independently trained networks, or by approximations to the posterior). I have not
+verified the specific methods or how well they work, so TODO-VERIFY a recent survey
+before quoting any method name or result.
+
+**Conformal prediction at a glance.** Hold out a calibration set, measure how wrong
+the model usually is there, and use that to size the prediction set for new inputs.
+The guarantee, as the abstract describes it, does not depend on the model. It does
+rely on the new data being drawn like the calibration data (TODO-VERIFY the
+exchangeability assumption in the paper's body).
+
+**Why LLM outputs are samples (hedged).** A language model, as I understand it,
+outputs a probability for each possible next token, and the text you see is *sampled*
+from that distribution, one token at a time. A **temperature** `T` rescales the scores
+before softmax: `softmax(scores / T)`. For scores `(2, 1, 0)` I computed probabilities
+about `(0.867, 0.117, 0.016)` at `T = 0.5`, `(0.665, 0.245, 0.090)` at `T = 1` and
+`(0.506, 0.307, 0.186)` at `T = 2`. Low temperature sharpens the distribution (closer
+to always taking the top choice); high temperature flattens it (more variety). The
+Realm 6 quests cover sampling methods and their trade-offs in detail (TODO-VERIFY
+there against current provider documentation).
+
+Open questions to carry forward: how to get trustworthy uncertainty from very
+large models, how to test claims fairly when many people run many experiments, and
+what "probability" should mean for a one-off event.
+
+---
+
+## Game
+
+No mini-game yet for this quest: the existing games
+[Gradient Hiker](/games/gradient-hiker/) and
+[Loss Mountains](/games/loss-mountains/) let you feel noisy landscapes in action.

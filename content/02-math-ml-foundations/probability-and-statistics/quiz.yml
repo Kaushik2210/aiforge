@@ -1,0 +1,282 @@
+- id: independent-vs-disjoint
+  question: Two events A and B can never happen together (they are disjoint), and both have probability greater than 0. Are they independent?
+  options:
+  - 'No: knowing that A happened tells you B did NOT, so P(B | A) = 0, which is not P(B)'
+  - 'Yes: they never interact, so they cannot influence each other'
+  - Yes, because P(A and B) = 0 = P(A) * P(B)
+  - Only if P(A) + P(B) = 1
+  answer: 0
+  explanation: Independent means P(A and B) = P(A) * P(B), which is a positive number when both probabilities are positive. Disjoint events have P(A and B) = 0, so they fail the test. Knowing one of them happened rules the other out, which is a lot of information.
+  whyWrong:
+    "1": They influence each other strongly, in the opposite direction to independence. A happening forces B not to happen.
+    "2": The product P(A) * P(B) is greater than 0 when both are positive, so it does not equal 0.
+    "3": The sum of the probabilities has nothing to do with independence.
+- id: conditional-dice
+  question: You roll two fair dice and are told the sum is 8. What is the probability that the first die shows 3?
+  options:
+  - 1/6
+  - 1/5
+  - 1/36
+  - 1/2
+  answer: 1
+  explanation: Five of the 36 outcomes have sum 8 (2+6, 3+5, 4+4, 5+3, 6+2) and they are equally likely. Only 3+5 has a 3 on the first die, so the conditional probability is 1/5. Knowing the sum changed the odds from 1/6.
+  whyWrong:
+    "0": 1/6 is the probability before you were told the sum. Conditioning shrinks the sample space to the five outcomes with sum 8.
+    "2": 1/36 is the chance of one particular pair, not a probability conditioned on the sum.
+    "3": There are five equally likely outcomes left, not two.
+- id: predict-bayes
+  kind: predict-output
+  question: What does this print?
+  code: |
+    prior_sick = 0.01
+    sens = 0.90          # P(positive | sick)
+    fpr = 0.09           # P(positive | healthy)
+    p_pos = sens * prior_sick + fpr * (1 - prior_sick)
+    print(round(sens * prior_sick / p_pos, 4))
+  options:
+  - "0.9"
+  - "0.01"
+  - "0.0917"
+  - "0.0981"
+  answer: 2
+  explanation: The numerator is 0.9 * 0.01 = 0.009. The denominator is the total probability of a positive, 0.009 + 0.09 * 0.99 = 0.0981. The ratio is 0.009 / 0.0981 = 0.0917, so a positive patient is only about 9 percent likely to be sick.
+  whyWrong:
+    "0": 0.9 is the sensitivity P(positive | sick), the probability the question does NOT ask for. Bayes rule reverses it and brings in the base rate.
+    "1": 0.01 is the prior before seeing the test. The positive result raises it to about 0.09.
+    "3": 0.0981 is the denominator, the overall chance of a positive result, not the probability of being sick.
+- id: base-rate-reason
+  question: A test is right 90 percent of the time for a condition that 1 person in 100 has. Why is a positive result still only about 9 percent likely to mean sick?
+  options:
+  - The test is secretly worse than 90 percent
+  - Probabilities cannot be reversed with Bayes rule
+  - Positive results are independent of the true condition
+  - The healthy group is so large that even a 9 percent false positive rate gives it far more positives than the small sick group
+  answer: 3
+  explanation: Out of 10,000 people, about 90 sick people test positive and about 891 healthy people do too. Most positives are false alarms because the healthy group is 99 times bigger. This is the base rate effect.
+  whyWrong:
+    "0": The test really is 90 percent sensitive. The effect comes from how rare the condition is, not from a hidden defect.
+    "1": Bayes rule is exactly the tool for reversing a conditional probability, as long as you include the prior.
+    "2": If they were independent the test would be useless. It is informative, it just is not decisive for a rare condition.
+- id: total-probability
+  question: 30 percent of mail is spam. A filter flags 95 percent of spam and 2 percent of normal mail. What is the probability that a random message is flagged?
+  options:
+  - "0.299"
+  - "0.97"
+  - "0.285"
+  - "0.50"
+  answer: 0
+  explanation: Split into cases and weight each by its probability (the law of total probability). Spam and flagged is 0.30 * 0.95 = 0.285, normal and flagged is 0.70 * 0.02 = 0.014, and the total is 0.299.
+  whyWrong:
+    "1": 0.97 adds 0.95 and 0.02 without weighting them by how common spam and normal mail are.
+    "2": 0.285 counts only the flagged spam and leaves out the flagged normal mail.
+    "3": Averaging 0.95 and 0.02 without weights ignores that 70 percent of mail is normal.
+- id: linearity-of-expectation
+  question: You flip 10 fair coins. The flips are NOT independent (a hidden mechanism links them) but each one is still fair. What is the expected number of heads?
+  options:
+  - Unknown, because the flips are dependent
+  - "5"
+  - "10"
+  - "0.5"
+  answer: 1
+  explanation: Linearity of expectation holds whether or not the variables are independent. Each flip has expected value 0.5, so the sum has expected value 10 * 0.5 = 5. Dependence changes the variance of the total, not its expectation.
+  whyWrong:
+    "0": That is a common belief, but E[X + Y] = E[X] + E[Y] always holds. Only the variance rule needs independence.
+    "2": 10 is the largest possible number of heads, not the expected number.
+    "3": 0.5 is the expected value of one flip. The question asks about 10 of them.
+- id: predict-variance
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import statistics
+    data = [2, 4, 6]
+    print(round(statistics.pvariance(data), 3), round(statistics.variance(data), 3))
+  options:
+  - 4 4
+  - 4 2.667
+  - 2.667 4
+  - 2.667 2.667
+  answer: 2
+  explanation: The mean is 4 and the sum of squared deviations is 4 + 0 + 4 = 8. pvariance divides by n = 3, giving 2.667. variance divides by n - 1 = 2, giving 4.0 (printed as 4 after rounding an exact value). The sample variance is always larger.
+  whyWrong:
+    "0": The two functions use different divisors, so they cannot print the same number for this data.
+    "1": This swaps them. pvariance is the one that divides by n, so it gives the smaller value.
+    "3": variance divides by n - 1, not n, so it is the larger number.
+- id: bessel-why
+  question: Why does the sample variance divide by n - 1 instead of n?
+  options:
+  - Because one data point is always thrown away
+  - Because n - 1 makes the variance an integer
+  - Because the true mean is always known
+  - Because spread measured around the sample's own mean is on average too small, and n - 1 corrects that bias
+  answer: 3
+  explanation: The sample mean is the point closest to the sample values, so squared distances to it are smaller than distances to the true mean. Dividing by n - 1 removes this bias on average. With fair coin samples of two flips, dividing by 2 averages 0.125 and dividing by 1 averages the true 0.25.
+  whyWrong:
+    "0": No data point is thrown away. All n values are used, but one degree of freedom was spent estimating the mean.
+    "1": The variance is generally not an integer, whichever divisor you use.
+    "2": If the true mean were known you would divide by n. We divide by n - 1 precisely because we had to estimate the mean from the same data.
+- id: standard-error-scaling
+  question: The mean of 100 independent measurements with standard deviation 20 has a standard error of 2. How many measurements do you need to cut the standard error to 1?
+  options:
+  - "400"
+  - "200"
+  - 1,000
+  - 10,000
+  answer: 0
+  explanation: The standard error is sigma divided by the square root of n. To halve it you must multiply the square root of n by 2, so n must be 4 times bigger. 4 * 100 = 400, since 20 / sqrt(400) = 1.
+  whyWrong:
+    "1": Doubling n only divides the standard error by about 1.41, not 2.
+    "2": 1,000 would give a standard error of about 0.63, more than was needed.
+    "3": 10,000 would give 0.2, five times smaller than the target, far more data than needed.
+- id: spot-bug-naive-variance
+  kind: spot-bug
+  question: This function should return the population variance, and it works on small numbers. On [1e9 + 4, 1e9 + 7, 1e9 + 13, 1e9 + 16] it returns 0.0 although the true answer is 22.5. What is the bug?
+  code: |
+    def variance(xs):
+        n = len(xs)
+        mean = sum(xs) / n
+        mean_of_squares = sum(x * x for x in xs) / n
+        return mean_of_squares - mean * mean
+  options:
+  - It should divide by n - 1
+  - It subtracts two huge, nearly equal numbers, so the floating point rounding errors wipe out the answer (catastrophic cancellation)
+  - sum() cannot add floats
+  - len(xs) is the wrong count of values
+  answer: 1
+  explanation: Each x * x is about 1e18, where neighbouring floats are about 128 apart, so the digits that carry the variance are lost before the subtraction. Welford's update subtracts small deviations from the running mean instead and keeps its precision.
+  whyWrong:
+    "0": n - 1 would change the answer by a factor of about 4/3, but the bug here is losing all digits, which would show up with any divisor.
+    "2": sum() adds floats fine. The problem is the final subtraction.
+    "3": len(xs) is the number of values, which is correct.
+- id: spot-bug-underflow
+  kind: spot-bug
+  question: This code should return the probability of a sequence of 1000 independent events that each have probability 0.01, but it prints 0.0 instead of a tiny positive number. What is the real issue, and the standard fix?
+  code: |
+    p = 1.0
+    for _ in range(1000):
+        p *= 0.01
+    print(p)   # 0.0
+  options:
+  - The loop runs the wrong number of times
+  - 0.01 is not a valid probability
+  - 'The true value is about 1e-2000, smaller than the smallest float, so it underflows to 0.0. Add the logs instead: 1000 * log(0.01) is about -4605'
+  - Python floats cannot be multiplied in a loop
+  answer: 2
+  explanation: A 64-bit float cannot represent numbers that small, so the product becomes exactly 0.0. Work with log-probabilities and add them. Never multiply many small probabilities.
+  whyWrong:
+    "0": 1000 repetitions is what the question asks for.
+    "1": 0.01 is a perfectly valid probability.
+    "3": Multiplying floats in a loop works. The product just becomes too small to store.
+- id: mle-coin
+  question: You flip a coin 10 times and see 7 heads. What is the maximum likelihood estimate of the probability of heads?
+  options:
+  - 0.5, because coins are usually fair
+  - "0.3"
+  - "7"
+  - 0.7, the value that makes p^7 * (1 - p)^3 largest
+  answer: 3
+  explanation: The likelihood of the data is p^7 * (1 - p)^3. It is 0.00098 at p = 0.5, 0.00179 at p = 0.6 and 0.00222 at p = 0.7, and it peaks at p = 0.7, the observed fraction of heads. With only 10 flips this estimate is still very noisy.
+  whyWrong:
+    "0": 0.5 is a prior belief, not the maximum likelihood estimate. MLE uses only the data.
+    "1": 0.3 is the fraction of tails.
+    "2": A probability cannot be greater than 1. 7 is the count of heads.
+- id: cross-entropy-value
+  question: A classifier gives probability 0.5 to the true class of one example. What is the cross-entropy (negative natural log) loss for that example?
+  options:
+  - "0.693"
+  - "0.5"
+  - "2.0"
+  - "0.0"
+  answer: 0
+  explanation: The loss is -ln(0.5) = 0.693. It would be 0.105 at probability 0.9 and 4.605 at 0.01, so being confidently wrong costs far more than being unsure.
+  whyWrong:
+    "1": 0.5 is the probability itself. The loss is the negative log of it.
+    "2": 2.0 would correspond to a probability near 0.135.
+    "3": A loss of 0 needs probability 1 on the true class.
+- id: p-value-meaning
+  question: A study reports p = 0.03. Which reading is correct?
+  options:
+  - There is a 3 percent chance the null hypothesis is true
+  - If there were no real effect, results at least this extreme would turn up about 3 percent of the time
+  - The effect is real with 97 percent probability
+  - The effect is large
+  answer: 1
+  explanation: A p-value is computed assuming the null hypothesis, and tells you how surprising the data would be in that world. It is not the probability that the null hypothesis is true, and it says nothing about the size of the effect.
+  whyWrong:
+    "0": That reverses the conditional. The p-value is a probability of data given the null, not of the null given the data.
+    "2": This is the same reversal, written as 1 - p.
+    "3": Tiny effects can have small p-values when the sample is large.
+- id: confidence-interval-meaning
+  question: A 95 percent confidence interval for a mean is [4.1, 5.9]. Which statement is the careful reading?
+  options:
+  - 95 percent of the individual data points lie between 4.1 and 5.9
+  - The sample mean has a 95 percent chance of being between 4.1 and 5.9
+  - The procedure that produced this interval would capture the true mean in about 95 percent of repeated experiments
+  - The true mean will be in the next interval with probability 95 percent
+  answer: 2
+  explanation: The 95 percent describes the long-run behaviour of the method, over many repetitions of the experiment. The interval is built around the sample mean, so it is not about where the data points lie, and the next interval will have different endpoints.
+  whyWrong:
+    "0": An interval for the mean is much narrower than the spread of individual points. That would be a different thing (a range for data).
+    "1": The sample mean is the centre of the interval and certainly lies in it.
+    "3": Every experiment makes a different interval, so a fixed 95 percent claim about the next one does not follow from this reading.
+- id: multiple-comparisons
+  question: You test 20 independent metrics at the 5 percent significance level and there is no real effect on any of them. About how likely is it that at least one test looks significant?
+  options:
+  - 5 percent
+  - 95 percent
+  - 1 percent
+  - 64 percent
+  answer: 3
+  explanation: Each test avoids a false alarm with probability 0.95, so all 20 avoid it with probability 0.95^20 = 0.358. The chance of at least one false positive is 1 - 0.358 = 0.64. Correct for the number of tests or choose one metric in advance.
+  whyWrong:
+    "0": 5 percent is the false positive rate of a single test.
+    "1": 95 percent is the chance that one single test does not raise a false alarm.
+    "2": 1 percent would be 5 percent divided by 5, which has no connection to the question.
+- id: predict-log-sum-exp
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import math
+    a, b = -1000.0, -1001.0
+    m = max(a, b)
+    print(round(m + math.log(math.exp(a - m) + math.exp(b - m)), 3))
+  options:
+  - "-999.687"
+  - "-1000.0"
+  - -inf
+  - "-1001.0"
+  answer: 0
+  explanation: Subtracting the maximum first keeps the exponentials in range. exp(0) + exp(-1) = 1.368, its log is 0.313, and -1000 + 0.313 = -999.687. Calling math.exp(-1000) directly would underflow to 0.0 and give log(0).
+  whyWrong:
+    "1": That would ignore the second term b entirely. Adding b raises the result a little above max(a, b).
+    "2": That is the idea of the naive version, which takes the log of an underflowed 0.0 (Python's math.log would actually raise an error). This code is the stable version.
+    "3": Adding the second term can only raise the result above the larger input (-1000), so it cannot be smaller than -1000.
+- id: spot-bug-no-normalise
+  kind: spot-bug
+  question: 'This function should return P(H | evidence) for each hypothesis, so the numbers should sum to 1. For prior {"a": 0.5, "b": 0.5} and likelihood {"a": 0.9, "b": 0.3} it returns {"a": 0.45, "b": 0.15}. What is missing?'
+  code: |
+    def posterior(prior, likelihood):
+        return {h: prior[h] * likelihood[h] for h in prior}
+  options:
+  - It should multiply by 2
+  - It never divides by P(evidence), the sum of all the products, so the results do not sum to 1
+  - It should add instead of multiply
+  - The prior should be ignored
+  answer: 1
+  explanation: 'Prior times likelihood is only proportional to the posterior. Dividing each product by their total, 0.45 + 0.15 = 0.6, gives {"a": 0.75, "b": 0.25}, which sums to 1.'
+  whyWrong:
+    "0": There is no fixed factor. The right divisor is the total of the products, which depends on the data.
+    "2": Adding would not combine independent information correctly. Bayes rule multiplies.
+    "3": Ignoring the prior would give the likelihoods rescaled, which loses the base rate.
+- id: temperature-effect
+  question: A language model turns its scores into probabilities with softmax(scores / T). What does lowering the temperature T towards 0 do (hedged, as this topic is detailed in Realm 6)?
+  options:
+  - It makes the distribution flatter, so more varied text
+  - It changes which token is the top choice
+  - It makes the distribution sharper, so the top choice gets almost all the probability
+  - It has no effect on the probabilities
+  answer: 2
+  explanation: Dividing the scores by a small T makes the gaps between them large before softmax, so the largest score takes nearly all the probability. For scores (2, 1, 0) the top probability is 0.867 at T = 0.5 and 0.506 at T = 2. The ordering of the scores does not change.
+  whyWrong:
+    "0": That is what raising T does.
+    "1": Dividing by a positive number keeps the order of the scores, so the top choice stays the same.
+    "3": The probabilities change a lot, as the numbers for (2, 1, 0) show.

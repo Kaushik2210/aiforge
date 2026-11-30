@@ -1,0 +1,90 @@
+- title: "Mathematics for Machine Learning (Deisenroth, Faisal and Ong): chapter 6 Probability and Distribution, chapter 8 When Models Meet Data"
+  url: "https://mml-book.github.io/"
+  type: book
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "The book's page lists the chapter titles (the page spells chapter 6 as 'Probability and Distribution') and says the PDFs stay freely available. Read chapter 6 for conditional probability, Bayes' theorem, expectation and variance, and standard distributions, and chapter 8 for empirical risk, maximum likelihood and overfitting. Section numbers seen in the contents list: 6.3 Sum Rule, Product Rule, and Bayes' Theorem, 6.4 Summary Statistics and Independence, 8.3 Parameter Estimation, 8.4 Probabilistic Modeling and Inference (from copies of the printed contents; check them against the current PDF)."
+
+- title: "Dive into Deep Learning: Probability and Statistics (Preliminaries)"
+  url: "https://d2l.ai/chapter_preliminaries/probability.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "Sampling and simulated coin tosses, the law of large numbers, a brief central limit theorem remark, joint, marginal and independent distributions, expectation and variance, the standard error of a frequency, and a diagnostic testing example for Bayes' theorem. On the version fetched this session the page is section 1.6 (1.6.1 Sampling, 1.6.3 Expectation and Variance, 1.6.4 Estimation Error, 1.6.5 Conditional Probability with a diagnostic-testing example); numbering can differ between versions."
+
+- title: "Seeing Theory: a visual introduction to probability and statistics (Brown University)"
+  url: "https://seeing-theory.brown.edu/"
+  type: course
+  primary: false
+  verifiedOn: 2026-11-30
+  readFor: "Interactive chapters on basic and compound probability, probability distributions, frequentist inference, Bayesian inference and regression analysis. Good for playing with the ideas before the formulas."
+
+- title: "Think Bayes (2nd edition) by Allen B. Downey"
+  url: "https://allendowney.github.io/ThinkBayes2/"
+  type: book
+  primary: false
+  verifiedOn: 2026-11-30
+  readFor: "A free book on Bayesian statistics with Python, with a notebook for each chapter (licensed CC BY-NC-SA 4.0 according to the page). Chapter 2 is titled Bayes's Theorem. TODO-VERIFY which chapter has which example before assigning it."
+
+- title: "Wikipedia: Algorithms for calculating variance"
+  url: "https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance"
+  type: blog
+  primary: false
+  verifiedOn: 2026-11-30
+  readFor: "Why the sum-of-squares shortcut suffers catastrophic cancellation, Welford's online update (running mean and M2), and the parallel combine of Chan et al. The page cites Welford (1962, Technometrics) and Chan, Golub and LeVeque (1983, The American Statistician); read those originals for the proofs (I did not open them, TODO-VERIFY)."
+
+- title: "Python documentation: statistics (variance and pvariance)"
+  url: "https://docs.python.org/3/library/statistics.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "variance divides by N - 1 and needs at least two data points, pvariance divides by N and needs at least one, both raise StatisticsError otherwise. Checked against the 3.15 page."
+
+- title: "NumPy reference: numpy.var"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.var.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "The ddof parameter (divisor N - ddof, default 0) and the warning that float32 variance can be inaccurate on large arrays, with a dtype=np.float64 remedy."
+
+- title: "Python documentation: math (fsum, isfinite, log1p, isclose)"
+  url: "https://docs.python.org/3/library/math.html"
+  type: docs
+  primary: false
+  verifiedOn: 2026-11-30
+  readFor: "math.fsum for more accurate sums, math.isfinite and math.isnan for rejecting bad inputs, math.log1p for log(1 + x) near zero, and math.isclose with its default relative tolerance of 1e-09 (checked against the 3.15 page)."
+
+- title: "Python documentation: random (seed and reproducibility)"
+  url: "https://docs.python.org/3/library/random.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "What random.seed does, the caveat that algorithms and seeding functions may change between Python versions, and the warning not to use the module for security (use secrets)."
+
+- title: "On Calibration of Modern Neural Networks (Guo, Pleiss, Sun and Weinberger, ICML 2017)"
+  url: "https://arxiv.org/abs/1706.04599"
+  type: paper
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "The abstract's findings: modern deep networks are often miscalibrated, depth, width, weight decay and batch normalisation affect calibration, and temperature scaling is a simple single-parameter fix. Read the body for the method and the datasets."
+
+- title: "A Gentle Introduction to Conformal Prediction and Distribution-Free Uncertainty Quantification (Angelopoulos and Bates)"
+  url: "https://arxiv.org/abs/2107.07511"
+  type: paper
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "The abstract's claim: prediction sets with a chosen coverage for any pre-trained model without distributional assumptions, with Python samples. Read the body for the exchangeability assumption (TODO-VERIFY)."
+
+- title: "The ASA Statement on p-Values: Context, Process, and Purpose (American Statistical Association, 2016)"
+  url: "https://www.tandfonline.com/doi/full/10.1080/00031305.2016.1154108"
+  type: paper
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "The DOI is the one the ASA's own press release links to. The publisher page refused automated access (HTTP 403), so the six principles in the lesson are paraphrased from the ASA press release (second entry below), which lists them. Read the full statement for the short paragraph under each principle."
+
+- title: "ASA press release: statement on statistical significance and p-values (American Statistical Association, March 2016)"
+  url: "https://www.amstat.org/asa/files/pdfs/p-valuestatement.pdf"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-30
+  readFor: "A three-page PDF that lists the six principles of the 2016 ASA statement in plain words, and says people often supplement p-values with intervals, Bayesian methods and other measures of evidence."
