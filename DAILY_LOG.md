@@ -791,3 +791,22 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 2: Probability and statistics, then ML fundamentals.
+
+## Day 32: Realm 2 continues, Probability and statistics
+
+What shipped
+- Quest `probability-and-statistics` (Realm 2, fourth quest): L1 to L5 lesson with Mira, 18 quiz items (3 predict-output, 3 spot-bug), 35 cards, 11 interview questions, 10 mistakes, 13 sources, boss. It covers Bayes rule with the base-rate example, expectation and variance, distributions, Bessel's correction, maximum likelihood, cross-entropy at a glance, p-values and confidence intervals stated carefully, A/B test peeking, calibration and temperature, and says the in-browser runner has no NumPy.
+- Challenges: `bayes-update` (posterior and update_many with strict validation; 29 mutants caught) and `running-stats` (Welford mean and variance with merge, ddof 0 or 1, stable at a 1e9 offset where the naive formula returns 0.0; 34 mutants caught). Realm 2 counts 4 quests.
+- One correction to my own brief: the values 1e9+4, +7, +13, +16 have population variance 22.5 and sample variance 30; the writer checked with exact fractions and the tests use those.
+
+Sources: Python statistics, math and random docs, NumPy numpy.var, Mathematics for Machine Learning, Dive into Deep Learning, Think Bayes, Seeing Theory, the Welford and Chan updates via Wikipedia, Guo et al. calibration, Angelopoulos and Bates conformal prediction, the ASA 2016 p-value statement via the ASA press release.
+
+Review
+- A separate reviewer recomputed 450 values with exact fractions and fixed: a wrong softmax figure (0.506, not 0.507), two wrong quiz explanations, the ASA statement (the DOI is real; the lesson now states the six principles from the ASA press release), the peeking figure (it simulated 2 million null experiments: about 14.2 percent, so the lesson was right and now says it was simulated) and the textbook section numbers. It closed three test gaps (a tolerance above 1, a tiny evidence threshold, Fraction and Decimal accepted) with hidden tests and mutants, and relaxed a test that rejected a correct textbook Welford merge.
+- My checks: verify, site build and the full e2e suite (120) pass. Quiz answers are spread 5/5/5/4. I added the missing 10,000-value speed note to the running-stats starter docstring.
+
+TODO-VERIFY / not done
+- MML section numbers were checked against copies of the printed contents, not the live PDF. Softmax and cross-entropy forms for Realm 4, logsumexp names in SciPy and PyTorch, Bayesian deep learning methods, the conformal exchangeability assumption, Realm 6 sampling details and per-library seeding are hedged. The Welford and Chan originals were not read. Not run in the in-browser editor beyond the runner integration test.
+
+Tomorrow
+- Realm 2: ML fundamentals (the last Realm 2 quest), then Realm 3.
