@@ -1,0 +1,2 @@
+title: Solve a linear system with Gaussian elimination
+summary: "Write solve(a, b) that solves A x = b for a square matrix with Gaussian elimination and partial pivoting, using plain Python floats. Pick the largest absolute value in the column as the pivot, raise ValueError for a non-square matrix, a length mismatch, or a pivot smaller than 1e-12 (singular), never modify the inputs, and return x as a list of floats. This is what a library does instead of inverting the matrix."

@@ -1,0 +1,2 @@
+title: Matrix multiplication, transpose and matrix-vector product
+summary: "Write matmul(a, b), transpose(m) and matvec(m, v) for matrices stored as lists of rows, with plain Python and no libraries. Shapes must agree on the inner dimension, a (m, k) times (k, n) gives (m, n), and bad shapes raise ValueError whose message shows both shapes. Inputs are never modified, results are new lists, ints stay ints, and a 60x60 product must run fast with three loops."
