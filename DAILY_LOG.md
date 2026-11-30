@@ -771,3 +771,23 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 2 next: Linear algebra, Probability and statistics, then ML fundamentals.
+
+## Day 31: Realm 2 continues, Linear algebra
+
+What shipped
+- Quest `linear-algebra` (Realm 2, third quest): L1 to L5 lesson with Mira, 21 quiz items (4 predict-output, 3 spot-bug), about 40 cards, 9 interview questions, 9 mistakes, 12 sources, boss. It says honestly that the in-browser runner does not load NumPy (checked in packages/runner), so the challenges use plain lists and NumPy snippets are read-only samples.
+- Challenges: `matmul` (matmul, transpose, matvec with shape rules; 22 mutants caught) and `solve-system` (Gaussian elimination with partial pivoting, 1e-12 pivot cutoff; 22 mutants caught). Realm 2 counts 3 quests.
+- The working folder was moved to Desktop/Projects/aiforge between sessions; the repo and history are unchanged.
+
+Sources: Mathematics for Machine Learning, Dive into Deep Learning, NumPy docs (matmul, broadcasting, solve, cond), MIT OCW 18.06, LoRA abstract, Python fractions and float_info docs.
+
+Review
+- A separate reviewer recomputed every number and 140 random cases with exact fractions. It fixed wrong power-iteration ratios, wrong timings (7 ms and 61 ms), a claim that NumPy does not say whether matmul uses BLAS (it does), a wrong d2l section number, an OCW description that overclaimed and a muddled quiz explanation. Three wrong solutions slipped past (ragged check on first and last rows only, a square check on first and last rows only, an inclusive pivot cutoff); each now has a hidden test and a permanent mutant.
+- My checks: verify, site build, the full e2e suite (118) pass. Quiz answer positions came out 5/8/3/5 because the shuffle script leaves items whose options refer to each other alone.
+
+TODO-VERIFY / not done
+- d2l and MML section numbers, OCW lecture titles and the 3Blue1Brown chapter list are marked in sources.yml. Attention-as-dot-product, PCA and SVD, row-major defaults, tensor cores and LoRA details beyond the abstract are hedged.
+- Not run in the in-browser editor beyond the runner integration test.
+
+Tomorrow
+- Realm 2: Probability and statistics, then ML fundamentals.
