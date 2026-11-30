@@ -1,0 +1,83 @@
+- title: "Dive into Deep Learning: Linear Algebra (Preliminaries)"
+  url: "https://d2l.ai/chapter_preliminaries/linear-algebra.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "Vectors, matrices, transpose, dot products, matrix-vector and matrix-matrix products and norms, explained with short code; the remark that L1 is more robust to outliers than L2. TODO-VERIFY the section number, which differs between book versions."
+
+- title: "Mathematics for Machine Learning (Deisenroth, Faisal and Ong): chapters 2, 3 and 4"
+  url: "https://mml-book.github.io/"
+  type: book
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "Chapter titles checked: Linear Algebra, Analytic Geometry, Matrix Decompositions; the PDF is free. TODO-VERIFY the section numbers for rank, determinant, eigenvalues and SVD before assigning pages."
+
+- title: "NumPy reference: numpy.matmul"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.matmul.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "The shape rule (n,k),(k,m)->(n,m), how 1-D arguments are treated, stacked matrices, the ValueError for mismatched inner dimensions, and that it uses an optimized BLAS library when possible."
+
+- title: "NumPy user guide: Broadcasting"
+  url: "https://numpy.org/doc/stable/user/basics.broadcasting.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "The exact broadcasting rule (compare shapes from the last dimension; equal or 1) and the (4, 3) plus (4,) error example."
+
+- title: "NumPy reference: numpy.linalg.solve"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.linalg.solve.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "What solve computes, that it uses LAPACK gesv, that it raises LinAlgError for a singular matrix, and the pointer to lstsq."
+
+- title: "NumPy reference: numpy.linalg.cond"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.linalg.cond.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "The definition of the condition number and that the default 2-norm is computed with the SVD."
+
+- title: "NumPy reference: Linear algebra (numpy.linalg)"
+  url: "https://numpy.org/doc/stable/reference/routines.linalg.html"
+  type: docs
+  primary: false
+  verifiedOn: 2026-11-25
+  readFor: "That numpy.linalg relies on BLAS and LAPACK, prefers optimised libraries and is multithreaded."
+
+- title: "3Blue1Brown: Essence of linear algebra"
+  url: "https://www.3blue1brown.com/topics/linear-algebra"
+  type: video
+  primary: false
+  verifiedOn: 2026-11-25
+  readFor: "A visual series on linear maps, determinants and eigenvectors (the topic page was reachable; TODO-VERIFY the chapter list and links before assigning episodes)."
+
+- title: "MIT OpenCourseWare 18.06 Linear Algebra (Gilbert Strang, Spring 2010)"
+  url: "https://ocw.mit.edu/courses/18-06-linear-algebra-spring-2010/"
+  type: course
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "A full university course with video lectures; the course description names systems of equations and eigenvalues (the course page is licensed CC BY-NC-SA 4.0; TODO-VERIFY individual lecture titles)."
+
+- title: "LoRA: Low-Rank Adaptation of Large Language Models (Hu et al.)"
+  url: "https://arxiv.org/abs/2106.09685"
+  type: paper
+  primary: true
+  verifiedOn: 2026-11-25
+  readFor: "The abstract's claim: freeze the pre-trained weights, train small rank-decomposition matrices, 10,000 times fewer trainable parameters for GPT-3 175B. Read the body for the exact construction."
+
+- title: "Python documentation: fractions"
+  url: "https://docs.python.org/3/library/fractions.html"
+  type: docs
+  primary: false
+  verifiedOn: 2026-11-25
+  readFor: "Exact rational arithmetic with Fraction, used in the tests to compute exact solutions."
+
+- title: "Python documentation: sys.float_info"
+  url: "https://docs.python.org/3/library/sys.html#sys.float_info"
+  type: docs
+  primary: false
+  verifiedOn: 2026-11-25
+  readFor: "The definition of machine epsilon for Python floats (2.220446049250313e-16 for IEEE double precision, a value the page itself does not print)."

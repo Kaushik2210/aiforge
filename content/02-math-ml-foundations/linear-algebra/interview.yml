@@ -1,0 +1,35 @@
+- question: "Explain what a dot product is and why cosine similarity is used for embeddings."
+  modelAnswer: "The dot product multiplies matching entries and adds them. It equals the product of the two lengths times the cosine of the angle, so it measures how much two vectors point the same way. Cosine similarity divides by both lengths, so it ignores magnitude and compares direction only. Embeddings are built so that similar items point in similar directions, and length often reflects things that do not matter, so cosine is a natural score. If vectors are scaled to length one, the dot product equals the cosine."
+  followUps: ["When would you prefer the raw dot product to cosine?", "How does attention in a transformer use dot products?"]
+
+- question: "What are the shape rules for matrix multiplication, and what is its cost?"
+  modelAnswer: "A matrix of shape (m, k) times one of shape (k, n) gives (m, n): the inner dimensions must match and the outer ones give the result. Each entry is a dot product of a row with a column. The naive method uses three loops and about m * n * k multiplications, so n cubed for square matrices. Libraries split the work into blocks that fit in cache and run it in parallel, but the amount of arithmetic is of the same order."
+  followUps: ["Is A B equal to B A?", "How does the order of multiplying three matrices affect the cost?"]
+
+- question: "Why do we solve A x = b instead of computing the inverse of A?"
+  modelAnswer: "Solving with elimination and pivoting costs about one factorisation and gives an answer whose error is tied to the condition number. Forming the inverse takes more work and typically adds error, and then multiplying by b adds more. Libraries expose a solve function for this reason. After solving, check the residual A x - b, and if A is not full rank use least squares instead."
+  followUps: ["When would you actually need the inverse?", "How would you solve for many right-hand sides?"]
+
+- question: "What does partial pivoting do and why is it needed?"
+  modelAnswer: "At each column of Gaussian elimination it swaps up the row with the largest absolute value in that column, and it swaps the right-hand side too. This avoids dividing by zero when a diagonal entry is zero and keeps the multipliers at most one in size, which limits how much rounding error grows. Without it a tiny pivot can ruin the answer even for a well-behaved system."
+  followUps: ["How do you decide that a pivot is too small?", "What is complete pivoting?"]
+
+- question: "What is the determinant and what does it say about invertibility?"
+  modelAnswer: "The determinant is the factor by which a square matrix scales volume, with a sign for orientation. If it is zero the matrix flattens space onto a lower dimension, so different inputs share an output and the matrix has no inverse; the rank is below n and there is no unique solution of A x = b. In practice you watch pivots or the condition number, not the determinant, because the determinant of a large matrix is hard to interpret numerically."
+  followUps: ["Why is a tiny determinant not the same as a badly conditioned matrix?", "What is the rank of a singular 3 by 3 matrix?"]
+
+- question: "What are eigenvectors and eigenvalues, and where do they appear in machine learning?"
+  modelAnswer: "An eigenvector of a matrix is a direction that the matrix only stretches, A v = lambda v, and lambda is the eigenvalue. Power iteration finds the dominant one by repeated multiplication. In machine learning they show up in PCA, where the principal directions are the eigenvectors of the covariance matrix, and in analysing the stability of dynamics such as repeated multiplication in recurrent networks."
+  followUps: ["What does SVD add beyond eigendecomposition?", "Why does a repeated product blow up or vanish?"]
+
+- question: "A model's loss has the wrong shape or strange numbers after you changed a layer. How do you debug shapes and broadcasting?"
+  modelAnswer: "Print the shape of every tensor, write the expected shape next to each line, and add assertions on the outputs of each step. Look for silent broadcasting: a (B, 1) minus a (B,) becomes (B, B) with no error. Remember that NumPy compares shapes from the last dimension backwards and that sizes fit when equal or one. Try a tiny batch such as 2 or 3 where you can compute the answer by hand."
+  followUps: ["What changes about matmul when an argument is one-dimensional?", "How does a batch dimension appear in a linear layer?"]
+
+- question: "What is the condition number, and how does it relate to precision?"
+  modelAnswer: "The condition number is the norm of A times the norm of its inverse; with the 2-norm it is the largest singular value divided by the smallest. It measures how much errors in b or from rounding can be amplified in x. A matrix close to singular has a huge condition number, so even a correct algorithm gives an unreliable answer. Float32 has about seven digits and float64 about sixteen, so a condition number of one million costs about six digits in either, and float32 runs out quickly."
+  followUps: ["How would you reduce the condition number?", "What does a large residual versus a small residual tell you?"]
+
+- question: "What is low-rank structure and how does LoRA use it?"
+  modelAnswer: "A matrix of rank r can be written as the product of a thin d by r matrix and an r by d matrix, which stores 2 d r numbers instead of d squared. LoRA, from the abstract of Hu et al., freezes the pre-trained weights and trains small injected rank-decomposition matrices, which cuts the number of trainable parameters and the memory needed for training. It is a bet that the useful change to a weight matrix is low rank, which they test empirically."
+  followUps: ["What does the rank r control?", "Why does LoRA add no inference latency in the paper's claim?"]

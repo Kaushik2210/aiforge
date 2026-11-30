@@ -1,0 +1,313 @@
+- id: dot-product-meaning
+  question: What does a large positive dot product of two vectors tell you?
+  options:
+  - They point in roughly the same direction (and are not tiny)
+  - They are at right angles to each other
+  - They have the same length
+  - They point in opposite directions
+  answer: 0
+  explanation: The dot product equals the length of one vector times the length of the other times the cosine of the angle between them. A big positive value needs a cosine near 1, which means a small angle, so the arrows point roughly the same way.
+  whyWrong:
+    "1": At right angles the cosine is 0, so the dot product is 0.
+    "2": Length alone does not give a dot product; the angle matters. Two vectors of equal length can have any dot product from minus to plus the product of their lengths.
+    "3": Opposite directions give a cosine near -1, so the dot product is large and NEGATIVE.
+- id: predict-dot
+  kind: predict-output
+  question: What does this print?
+  code: |
+    a = [3, 4]
+    b = [4, 3]
+    print(sum(x * y for x, y in zip(a, b)))
+  options:
+  - "12"
+  - "24"
+  - "49"
+  - "7"
+  answer: 1
+  explanation: 'The dot product multiplies matching entries and adds: 3*4 + 4*3 = 12 + 12 = 24.'
+  whyWrong:
+    "0": 12 is only one of the two products; the sum adds both.
+    "2": 49 would be (3 + 4) times (4 + 3), which is not what the loop computes.
+    "3": 7 is 3 + 4, the sum of one vector's entries, not a dot product.
+- id: cosine-ignores-length
+  question: Vector b is exactly 10 times vector a (same direction, ten times as long). What is the cosine similarity of a and b?
+  options:
+  - "10.0"
+  - "0.1"
+  - "1.0"
+  - "0.0"
+  answer: 2
+  explanation: Cosine similarity divides the dot product by both lengths, so scaling a vector cancels out. Vectors that point the same way always have cosine similarity 1, whatever their lengths.
+  whyWrong:
+    "0": Cosine similarity is always between -1 and 1, so 10 is impossible. Scaling a vector by 10 scales the dot product by 10, but the lengths are divided out of the cosine.
+    "1": That would be the ratio of the lengths, but the lengths are divided out.
+    "3": 0 means the vectors are at right angles, not parallel.
+- id: predict-cosine
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import math
+    a = [1, 0]
+    b = [1, 1]
+    dot = a[0] * b[0] + a[1] * b[1]
+    norm_a = math.sqrt(a[0] ** 2 + a[1] ** 2)
+    norm_b = math.sqrt(b[0] ** 2 + b[1] ** 2)
+    print(round(dot / (norm_a * norm_b), 3))
+  options:
+  - "0.5"
+  - "1.0"
+  - "1.414"
+  - "0.707"
+  answer: 3
+  explanation: The dot product is 1, the lengths are 1 and sqrt(2), so the cosine is 1 / 1.414 = 0.707. That is cos(45 degrees), the angle between (1, 0) and (1, 1).
+  whyWrong:
+    "0": 0.5 would be cos(60 degrees); the angle here is 45 degrees.
+    "1": 1.0 would mean the vectors point exactly the same way, but (1, 1) is tilted.
+    "2": 1.414 is sqrt(2), the length of b. The cosine can never exceed 1.
+- id: l1-and-l2-norms
+  question: For the vector (3, -4), what are the L1 norm and the L2 norm?
+  options:
+  - L1 is 7 and L2 is 5
+  - L1 is 5 and L2 is 7
+  - L1 is -1 and L2 is 25
+  - L1 is 7 and L2 is 25
+  answer: 0
+  explanation: L1 is the sum of absolute values, 3 + 4 = 7. L2 is the square root of the sum of squares, sqrt(9 + 16) = 5. The L1 value is never smaller than the L2 value.
+  whyWrong:
+    "1": That swaps them. L1 adds the absolute values (7); L2 is the straight-line length (5).
+    "2": Norms are never negative, so L1 cannot be -1; 25 is the sum of squares before taking the square root.
+    "3": 25 is the sum of squares; L2 needs the square root of it, which is 5.
+- id: matmul-output-shape
+  question: A has shape (2, 3) and B has shape (3, 4). What is the shape of A times B?
+  options:
+  - (3, 3)
+  - (2, 4)
+  - (2, 3)
+  - (3, 4)
+  answer: 1
+  explanation: Write the shapes side by side, (2, 3)(3, 4). The inner numbers match (3 and 3) and disappear, and the outer numbers (2, 4) are the shape of the result.
+  whyWrong:
+    "0": The inner dimension (3) is consumed by the dot products; it does not appear in the result.
+    "2": That is the shape of A itself. The result has as many columns as B.
+    "3": That is the shape of B itself. The result has as many rows as A.
+- id: inner-dimension-error
+  question: Why does multiplying a (2, 3) matrix by another (2, 3) matrix fail?
+  options:
+  - Matrices of the same shape can never be multiplied
+  - A row of the first has 3 entries but a column of the second has only 2, so there is nothing to pair them with
+  - Both matrices must be square
+  - The result would have to be (3, 3), which is too large
+  answer: 1
+  explanation: Each entry of the product is a dot product of a row of the first matrix with a column of the second. Rows of the first have 3 entries and columns of the second have 2, so the dot product is undefined. The columns of the first must equal the rows of the second.
+  whyWrong:
+    "0": Same-shape matrices multiply fine when they are square, for example two (3, 3) matrices.
+    "2": Non-square matrices multiply fine as long as the inner dimensions agree, for example (2, 3) times (3, 4).
+    "3": Size of the result is not the issue; the dot products cannot even be formed.
+- id: predict-matmul
+  kind: predict-output
+  question: What does this print?
+  code: |
+    A = [[1, 2], [3, 4]]
+    B = [[0, 1], [1, 0]]
+    C = [[sum(A[i][t] * B[t][j] for t in range(2)) for j in range(2)] for i in range(2)]
+    print(C)
+  options:
+  - '[[3, 4], [1, 2]]'
+  - '[[0, 2], [3, 0]]'
+  - '[[1, 2], [3, 4]]'
+  - '[[2, 1], [4, 3]]'
+  answer: 3
+  explanation: Row 0 of A is (1, 2). Dotted with column 0 of B, (0, 1), it gives 2, and with column 1, (1, 0), it gives 1. So row 0 is [2, 1], and likewise row 1 is [4, 3]. Multiplying by B on the right swaps the columns of A.
+  whyWrong:
+    "0": That is B times A (the rows swapped). Matrix multiplication is not commutative.
+    "1": That is the entry-by-entry product (A * B elementwise), which is a different operation from the matrix product.
+    "2": That would be the answer if B were the identity matrix, but B swaps the columns.
+- id: commutativity
+  question: Which statement about matrix multiplication is true?
+  options:
+  - AB always equals BA when both products exist
+  - A(BC) always equals (AB)C, but AB usually differs from BA
+  - The transpose of AB equals A^T B^T
+  - Only square matrices can be multiplied
+  answer: 1
+  explanation: Matrix multiplication is associative, so grouping does not change the result, but it is not commutative. A short example is A = [[1, 2], [3, 4]] and B = [[0, 1], [1, 0]], where AB swaps the columns of A and BA swaps the rows.
+  whyWrong:
+    "0": False in general. The example above has AB = [[2, 1], [4, 3]] and BA = [[3, 4], [1, 2]].
+    "2": 'The transpose reverses the order: (AB)^T = B^T A^T. Without the reversal the shapes may not even fit.'
+    "3": Any shapes multiply if the inner dimensions agree, such as (2, 3) times (3, 4).
+- id: transpose-of-product
+  question: A has shape (2, 3) and B has shape (3, 5). What is (AB) transposed?
+  options:
+  - A^T times B^T
+  - B^T times A^T
+  - AB itself, since transposing changes nothing
+  - B times A
+  answer: 1
+  explanation: '(AB)^T = B^T A^T. The shapes confirm it: AB is (2, 5), so its transpose is (5, 2), and B^T is (5, 3) times A^T (3, 2), which gives (5, 2). A^T B^T would be (3, 2)(5, 3), which is not even defined.'
+  whyWrong:
+    "0": A^T is (3, 2) and B^T is (5, 3); the inner numbers 2 and 5 do not match, so the product does not exist.
+    "2": The transpose of a (2, 5) matrix has shape (5, 2), so it is a different matrix.
+    "3": B times A is (3, 5)(2, 3), which does not exist.
+- id: spot-bug-shared-rows
+  kind: spot-bug
+  question: This code should build a 2 by 3 matrix of zeros and then set one entry. After it runs, BOTH rows show the 5. What is the bug?
+  code: |
+    rows, cols = 2, 3
+    m = [[0] * cols] * rows
+    m[0][1] = 5
+    print(m)   # prints [[0, 5, 0], [0, 5, 0]]
+  options:
+  - The index [0][1] is out of range for a 2 by 3 matrix
+  - '[[0] * cols] * rows repeats the SAME row list rows times, so both rows are one object'
+  - cols and rows are swapped
+  - Python lists cannot hold integers inside lists
+  answer: 1
+  explanation: 'Multiplying a list repeats references to the same inner list, so changing m[0] changes m[1] too. Build each row separately: [[0] * cols for _ in range(rows)].'
+  whyWrong:
+    "0": 'Index [0][1] is valid: row 0, column 1 of a 2 by 3 matrix.'
+    "2": The shape is 2 rows of 3 columns as intended; the sharing is the problem.
+    "3": Lists hold any objects, including other lists of integers.
+- id: spot-bug-no-length-check
+  kind: spot-bug
+  question: This function is meant to return the dot product of two vectors, but dot([1, 2, 3], [4, 5]) returns 14 instead of raising an error. What is the bug?
+  code: |
+    def dot(a, b):
+        return sum(x * y for x, y in zip(a, b))
+  options:
+  - The generator should use a list instead
+  - sum cannot add products
+  - The function should return a float
+  - zip stops at the shorter list, so the extra entry is silently ignored; check len(a) == len(b) and raise ValueError
+  answer: 3
+  explanation: zip pairs entries until the shorter list runs out, so 1*4 + 2*5 = 14 and the 3 is dropped. A dot product is only defined for equal lengths, so the function should check and raise ValueError. Silent shape mistakes are the main source of linear algebra bugs.
+  whyWrong:
+    "0": A generator inside sum works fine; the issue is the pairing.
+    "1": sum adds the products correctly.
+    "2": The return type is not the problem, the missing length check is.
+- id: spot-bug-pivot-swap
+  kind: spot-bug
+  question: This elimination step swaps rows to get a good pivot, but solutions come out wrong whenever a swap happens. What is the bug?
+  code: |
+    p = max(range(k, n), key=lambda i: abs(m[i][k]))
+    if p != k:
+        m[k], m[p] = m[p], m[k]
+    # ... eliminate below row k, updating rhs ...
+  options:
+  - The right-hand side rhs is not swapped with the rows, so row k's equation is paired with the wrong constant
+  - max should be min
+  - abs should be removed so negative pivots win
+  - The loop should start at k + 1 to skip the diagonal
+  answer: 0
+  explanation: 'Each row is an equation: its entries and its constant belong together. Swapping the rows of the matrix without swapping the matching entries of b changes the problem. Swap rhs[k] and rhs[p] at the same time.'
+  whyWrong:
+    "1": The largest absolute value is what keeps the multipliers small, so max is right.
+    "2": Without abs a large negative entry would be passed over for a small positive one, which is worse.
+    "3": The candidates must include row k itself (it may already be the best), so the range starts at k.
+- id: determinant-meaning
+  question: A 2 by 2 matrix has determinant 0. What does that mean?
+  options:
+  - It turns every vector into the zero vector
+  - It squashes the plane onto a line (or a point), so it has no inverse and some systems A x = b have no or many solutions
+  - It rotates the plane by 0 degrees
+  - It leaves areas unchanged
+  answer: 1
+  explanation: 'The determinant is the factor by which the matrix scales areas. Zero means all area is flattened away: the plane lands on a line, many inputs share one output, and the map cannot be undone. Such a matrix is singular.'
+  whyWrong:
+    "0": Only the zero matrix does that. A determinant of 0 can still map most vectors to non-zero vectors, for example [[1, 2], [2, 4]].
+    "2": A rotation has determinant 1, because rotating does not change areas.
+    "3": Unchanged area is determinant 1 (or -1 with a flip), not 0.
+- id: solve-not-invert
+  question: You need x in A x = b once, for a big square matrix A. What do numerical libraries recommend?
+  options:
+  - Compute the inverse of A and multiply it by b, because inverses are exact
+  - Divide b by A entry by entry
+  - Call a solver (elimination with pivoting) directly, and avoid forming the inverse
+  - Transpose A and multiply by b
+  answer: 2
+  explanation: A solver does about one elimination. Forming the inverse costs more work and is usually no more accurate, so libraries expose solve and tell you not to use inv(A) @ b. Check the residual A x - b afterwards, and look at the condition number if you suspect trouble.
+  whyWrong:
+    "0": Inverses are not exact in floating point; they cost more and typically add error.
+    "1": Matrix division by entry is not a defined operation for solving the system.
+    "3": The transpose is a different matrix; A^T b does not solve A x = b except in special cases.
+- id: rank-meaning
+  question: What is the rank of A = [[1, 2], [2, 4]]?
+  options:
+  - "2"
+  - "0"
+  - "4"
+  - "1"
+  answer: 3
+  explanation: The second row is exactly twice the first, so there is only one independent row (and one independent column). The rank is 1 and the matrix is not invertible. A 2 by 2 matrix needs rank 2 to be invertible.
+  whyWrong:
+    "0": Rank 2 would mean both rows are independent, but row 2 = 2 times row 1.
+    "1": Rank 0 happens only for the all-zero matrix.
+    "2": 4 is just one of the entries; the rank of a 2 by 2 matrix cannot exceed 2.
+- id: eigenvector-meaning
+  question: A matrix A multiplies a vector v and the result is 3 times v. What is v called?
+  options:
+  - An eigenvector of A with eigenvalue 3
+  - The inverse of A
+  - A unit vector
+  - The transpose of A
+  answer: 0
+  explanation: 'A v = 3 v means the matrix only stretches v by a factor of 3 and keeps it on its own line. Such a vector is an eigenvector and 3 is its eigenvalue. For A = [[2, 1], [1, 2]], the vector (1, 1) works: A (1, 1) = (3, 3).'
+  whyWrong:
+    "1": The inverse is a matrix, not a vector, and it undoes A.
+    "2": A unit vector has length 1; v can have any length.
+    "3": The transpose is also a matrix, and it flips rows and columns.
+- id: broadcast-shapes
+  question: In NumPy, a has shape (4, 3) and b has shape (4,). What happens with a + b?
+  options:
+  - It works and adds b to each column
+  - It raises ValueError, because the trailing dimensions 3 and 4 are neither equal nor 1
+  - It works and adds b to each row
+  - It silently returns an array of shape (4, 4)
+  answer: 1
+  explanation: 'Broadcasting compares shapes from the last dimension backwards. Here it compares 3 with 4: not equal and neither is 1, so NumPy raises ValueError (operands could not be broadcast together). The NumPy documentation uses exactly this shape pair as its failing example. A (4, 1) array would have worked, silently.'
+  whyWrong:
+    "0": That would need b to have shape (4, 1), so that it lines up with the rows.
+    "2": That would need b to have shape (3,), matching the last dimension.
+    "3": (4, 4) is produced by (4, 1) plus (1, 4) or (4,) plus (4, 1), not here.
+- id: linear-layer-shape
+  question: A linear layer has weights W of shape (out, in) = (10, 784). It receives one input vector x with 784 numbers. What is the shape of W x?
+  options:
+  - (784,)
+  - (784, 10)
+  - (10,)
+  - (10, 784)
+  answer: 2
+  explanation: Each of the 10 rows of W is dotted with the 784-number input, giving 10 numbers. In shapes, (10, 784) times (784,) gives (10,). Adding the bias, which also has 10 numbers, keeps the shape.
+  whyWrong:
+    "0": That is the shape of the input. The 784 is the inner dimension and is used up.
+    "1": A matrix-vector product returns a vector, not a matrix.
+    "3": That is the shape of W itself.
+- id: condition-number
+  question: A matrix has a very large condition number. What should you expect when solving A x = b?
+  options:
+  - The solve is faster than usual
+  - The matrix must have determinant exactly 1
+  - The matrix is not square
+  - Tiny changes in b or rounding errors can cause large changes in x, so the answer may be unreliable
+  answer: 3
+  explanation: The condition number measures how much errors are amplified when solving. With the default 2-norm it is the largest singular value divided by the smallest. A huge value means the matrix is nearly singular, so small input errors give big output errors.
+  whyWrong:
+    "0": Speed does not depend on the condition number; accuracy does.
+    "1": The determinant says nothing about conditioning on its own, since scaling a matrix changes it freely.
+    "2": Condition numbers are most often discussed for square matrices, but a large value does not mean the matrix is non-square.
+- id: low-rank-parameters
+  kind: predict-output
+  question: A weight matrix is 4096 by 4096. A rank-8 version is stored as a (4096, 8) matrix and an (8, 4096) matrix. What does this print?
+  code: |
+    d, r = 4096, 8
+    print(2 * d * r, d * d)
+  options:
+  - 65536 16777216
+  - 16777216 65536
+  - 32768 16777216
+  - 65536 8192
+  answer: 0
+  explanation: The two thin matrices hold 4096*8 + 8*4096 = 65,536 numbers, while the full matrix holds 4096*4096 = 16,777,216. That is the saving behind low-rank methods such as LoRA.
+  whyWrong:
+    "1": That is the right pair of numbers in the wrong order.
+    "2": 32,768 is only one of the two thin matrices; there are two of them.
+    "3": 8192 is 2 * 4096; the cost is 2 * d * r, not 2 * d.

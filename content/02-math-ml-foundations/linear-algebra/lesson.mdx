@@ -1,0 +1,518 @@
+---
+id: linear-algebra
+title: Linear algebra
+realm: 2
+zone: Calculus for learning
+prerequisites: [python-basics]
+estimatedMinutes: 160
+verifiedOn: 2026-11-25
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "A vector is an ordered list of numbers. It can be read as an arrow (a direction and a length) or as a row of features describing one thing, such as one image or one word. A matrix is a grid of numbers. It can be read as a table of data, or as a machine that turns one vector into another (a linear map)."
+  - "The dot product multiplies matching entries and adds them up. Geometrically it is the length of one vector times the length of the other times the cosine of the angle between them, so it measures how much two vectors point the same way. Dividing by both lengths gives cosine similarity, which ignores length and keeps only direction."
+  - "Matrix multiplication is a grid of dot products: entry (i, j) of AB is row i of A dotted with column j of B. The inner dimensions must agree, so (m, k) times (k, n) gives (m, n). It is not commutative (AB and BA usually differ) but it is associative, and the transpose of a product reverses the order: (AB)^T = B^T A^T."
+  - "A system of equations A x = b asks which vector x the matrix A turns into b. Gaussian elimination with partial pivoting solves it in about n^3 steps. In practice you solve the system and do not compute the inverse of A, because that is slower and less accurate."
+  - "A linear layer in a neural network is y = W x + b: a matrix-vector product plus a bias vector. A batch of inputs stacked as rows turns it into one matrix-matrix product, which is why matrix multiplication is the main cost of deep learning."
+coreComplexity:
+  - "The naive product of two n by n matrices uses three nested loops and about n^3 multiplications. Doubling n makes the work about 8 times larger. Fast libraries still do roughly this work, but they split it into blocks that fit in cache and run it on many cores or on a GPU."
+  - "Solving A x = b by elimination also costs about n^3 steps, and the answer is trustworthy only if A is well conditioned. The condition number says how much a small change in b (or a rounding error) can be magnified in x. A near-singular matrix has a huge condition number, and its solution can swing wildly."
+  - "A matrix with linearly dependent rows or columns has rank below n, a determinant of 0 and no inverse. Elimination detects this as a pivot that is zero or almost zero. In floating point there is no sharp line, so code uses a tolerance, and the right tolerance depends on the scale of the problem."
+  - "Shape bugs are the most common linear algebra bug in machine learning code. Broadcasting can hide them: adding a (4, 3) array and a (4,) array raises an error, but adding a (4, 3) array and a (4, 1) array silently stretches the second one. Always print shapes while debugging."
+  - "float32 has about 7 decimal digits of precision and float64 about 16. Long sums, subtracting nearly equal numbers and ill-conditioned systems lose digits in either, but float32 loses them much sooner."
+explainItBack:
+  prompt: "In 3 to 5 sentences, explain to a friend what a matrix multiplication does and why the shapes must match, using a neural network layer as your example."
+  rubric:
+    - "Says that each entry of the result is a dot product of a row of the first matrix with a column of the second, and that this is why the number of columns of the first must equal the number of rows of the second (the inner dimensions agree)."
+    - "Gives the output shape rule: (m, k) times (k, n) gives (m, n), and mentions that the order matters because AB is generally not BA."
+    - "Connects it to a layer y = W x + b: each row of W is a set of weights that is dotted with the input to give one output number, and a batch of inputs turns the layer into one matrix product."
+miniGame: none-yet
+bossId: linear-algebra-boss
+---
+
+# Linear algebra
+
+> **Realm 2, Mathematics & ML Foundations.** Guide: *Mira*, the lantern-bearer
+> of the Loss Mountains (an original AIForge character). Her map of the
+> mountains is a table of numbers, and every move she makes on it is a
+> multiplication. Today she learns to read the table.
+
+[Derivatives and gradients](/quests/derivatives-and-gradients/) and
+[Gradient Descent](/quests/gradient-descent/) used vectors and matrices at a
+high level: a gradient is a vector, a layer is a matrix. This quest teaches
+them properly. Almost every model you will meet later is, at its core, a pile
+of matrix multiplications.
+
+<Callout type="note" title="Honest about the browser">
+The code editor on this site runs plain Python in your browser (Pyodide). In
+this site's runner NumPy is not loaded, so the challenges use **lists of rows**
+and the standard library only. NumPy snippets below are read-only samples
+marked *NOT RUNNABLE HERE*. Try them on your own computer. Everything you
+build here carries over: NumPy does the same maths, only faster.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**A vector is a list of numbers, and two pictures of it.** Take the list
+`(3, 4)`. Draw it as an arrow: 3 steps right, 4 steps up. Or read it as data:
+a house with 3 rooms and a 4 km distance to the town. Both pictures are right
+and you will switch between them all the time. An image with 784 pixels is a
+list of 784 numbers, which is an arrow in a space with 784 directions. You
+cannot draw that, but the same rules hold.
+
+**The dot product asks: do these two point the same way?** Multiply the
+matching entries and add them up. If two arrows point the same way the answer
+is large and positive. If they are at right angles it is 0. If they point in
+opposite ways it is negative. That one number, "how aligned are we?", turns up
+everywhere: in search, in recommendations and in the heart of attention.
+
+**A matrix is a machine that moves arrows.** Feed it an arrow and it gives
+back another arrow. One matrix can turn the whole plane, one can stretch it,
+one can tip it sideways like a pushed deck of cards. A grid of numbers
+describes the whole motion. Multiply two matrices and you chain two machines
+into one.
+
+**A system of equations is a question about a machine.** "Which arrow does this
+machine turn into that arrow?" Solving `A x = b` answers it. Sometimes there is
+exactly one answer, sometimes none, sometimes many, and a number called the
+determinant warns you which case you are in.
+
+**A neural network layer is one such machine, plus a nudge.** It is
+`y = W x + b`. Stack many layers and you have a chain of these machines,
+which is a long product of matrices.
+
+<Callout type="warn" title="Where the picture breaks">
+Arrows with 2 or 3 numbers are easy to draw. In 768 dimensions most of your
+geometric feelings still work (angles, lengths, projections), but some do not:
+for example, in very high dimensions most random vectors are nearly at right
+angles to each other. Trust the formulas, use the pictures for hints.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### Vectors and the dot product
+
+A vector `v = (v1, v2, ..., vn)` has `n` entries. Adding vectors adds the
+entries one by one. Multiplying by a number (a *scalar*) scales every entry.
+
+The **dot product** of two vectors of the same length:
+
+```
+a . b = a1*b1 + a2*b2 + ... + an*bn
+```
+
+Worked example: `a = (3, 4)` and `b = (4, 3)` give `3*4 + 4*3 = 24`.
+
+The geometric reading: `a . b = |a| * |b| * cos(angle)`, where `|a|` is the
+length of `a`. Check with the example: `|a| = 5`, `|b| = 5`, so
+`24 = 25 * cos(angle)` and `cos(angle) = 0.96`, an angle of about 16 degrees.
+The two arrows are close to parallel.
+
+**Projection.** The dot product of `a` with a vector `u` of length 1 is the
+length of the shadow of `a` along `u` (negative if it points backwards). The
+shadow itself is `(a . u)` times `u`. This is the idea behind "how much of
+this vector lies in that direction", and it returns in PCA.
+
+### Norms and distance
+
+A *norm* is a measure of a vector's size. Two you must know:
+
+| norm | formula | picture |
+|---|---|---|
+| L2 (Euclidean) | square root of the sum of squares | straight-line length |
+| L1 (Manhattan) | sum of absolute values | walking along a grid of streets |
+
+For `(3, -4)`: L2 is `sqrt(9 + 16) = 5` and L1 is `3 + 4 = 7`. The distance
+between two vectors is the norm of their difference. The Dive into Deep
+Learning book notes that the L1 norm is less sensitive to outliers than L2. A
+vector of length 1 is a *unit vector*.
+
+### Cosine similarity
+
+Divide the dot product by both lengths:
+
+```
+cos_sim(a, b) = (a . b) / (|a| * |b|)
+```
+
+It is always between -1 and 1. It ignores length: `(1, 1)` and `(10, 10)` have
+cosine similarity 1 because they point the same way. For `(1, 0)` and `(1, 1)`
+it is `1 / sqrt(2) = 0.707`.
+
+**Why embeddings use it.** An embedding (a vector that stands for a word, an
+image or a document) is made so that things with similar meaning point in
+similar directions. Cosine similarity asks "same direction?" and ignores how
+long the vectors happen to be, which often depends on things like word
+frequency. If you scale every vector to length 1 first, the dot product *is*
+the cosine, and the dot product is cheap to compute in bulk. (A later quest
+covers embeddings and vector search; this is the maths underneath.)
+
+**Attention at a glance (hedged).** In the transformer's attention step, as I
+understand it, each token's *query* vector is dotted with the other tokens'
+*key* vectors to get scores: a big dot product means "pay attention here". The
+Attention and transformers quest will check the exact formula, so treat this as
+a pointer for now (TODO-VERIFY against the original paper there).
+
+### Matrices as linear maps
+
+A 2 by 2 matrix turns each arrow `(x, y)` into a new arrow. Using rows
+`[[a, b], [c, d]]`:
+
+```
+new_x = a*x + b*y
+new_y = c*x + d*y
+```
+
+The first column `(a, c)` is where the arrow `(1, 0)` lands, and the second
+column `(b, d)` is where `(0, 1)` lands. Reading a matrix by its columns tells
+you what it does to the plane. Three examples:
+
+| matrix | what it does | where `(1, 0)` and `(0, 1)` go |
+|---|---|---|
+| `[[2, 0], [0, 3]]` | scaling: 2 times wider, 3 times taller | `(2, 0)` and `(0, 3)` |
+| `[[0, -1], [1, 0]]` | rotation by 90 degrees anticlockwise | `(0, 1)` and `(-1, 0)` |
+| `[[1, 1], [0, 1]]` | shear: slides each point sideways by its height | `(1, 0)` and `(1, 1)` |
+
+What makes these *linear*: they keep straight lines straight, keep the origin
+fixed, and `A(x + y) = A x + A y`. Real-world data is rarely that tidy, yet a
+network built from linear maps and simple bends can fit surprisingly much.
+
+### Matrices as data tables
+
+Often a matrix is not a motion at all but a table: 1,000 houses (rows) with 5
+features each (columns), a 1,000 by 5 matrix. Multiply it by a vector of 5
+weights and you get a predicted price for every house at once. The next section
+shows that product.
+
+### Matrix multiplication
+
+For `A` of shape `(m, k)` and `B` of shape `(k, n)`, the product `C = AB` has
+shape `(m, n)`, and each entry is a dot product:
+
+```
+C[i][j] = A[i][0]*B[0][j] + A[i][1]*B[1][j] + ... + A[i][k-1]*B[k-1][j]
+```
+
+**The inner dimensions must agree.** Write the shapes next to each other,
+`(m, k) (k, n)`: the two middle numbers must be equal, and they disappear. What
+is left, `(m, n)`, is the shape of the answer.
+
+A worked example:
+
+```
+[1 2]   [5 6]   [1*5+2*7  1*6+2*8]   [19 22]
+[3 4] x [7 8] = [3*5+4*7  3*6+4*8] = [43 50]
+```
+
+Rules to keep:
+
+- **Not commutative.** With `A = [[1, 2], [3, 4]]` and `B = [[0, 1], [1, 0]]`,
+  `AB = [[2, 1], [4, 3]]` but `BA = [[3, 4], [1, 2]]`. Multiplying by `B` on
+  the right swaps the columns; on the left it swaps the rows.
+- **Associative.** `A(BC) = (AB)C`. The answer is the same, but the cost of the
+  two orders can be very different (multiply a long thin chain from the thin
+  end).
+- **Transpose.** `A^T` flips rows and columns, `(m, n)` becomes `(n, m)`, and
+  `(AB)^T = B^T A^T`. The order reverses, which also makes the shapes work.
+- **Identity.** The identity matrix `I` has 1 on the diagonal and 0 elsewhere,
+  and `AI = IA = A`. It is the "do nothing" machine.
+- **Matrix times vector.** `A x` is the case where `x` is one column. Each
+  output entry is one row of `A` dotted with `x`. The columns reading is also
+  true: `A x` is a mix of the columns of `A`, weighted by the entries of `x`.
+
+**The cost.** Three loops over `i`, `j` and `t` do about `m * n * k`
+multiplications, which for square matrices is `n^3`. Doubling `n` makes the
+work 8 times bigger. In the quest's pure-Python code a 60 by 60 product (216,000
+multiplications) took about 7 ms in my own measurement, and a 120 by 120
+product about 61 ms: roughly the 8 times the formula predicts.
+
+<Step prompt="A has shape (5, 3), B has shape (3, 7) and C has shape (7, 2). What is the shape of A B C, and can you compute B A?">
+`A B` is `(5, 3)(3, 7)`, so `(5, 7)`. Then `(5, 7)(7, 2)` gives `(5, 2)`. For
+`B A` you would write `(3, 7)(5, 3)`: the middle numbers 7 and 5 do not match,
+so it is not allowed. The challenge in L3 raises `ValueError` for exactly this.
+</Step>
+
+### Inverse, independence and rank
+
+The **inverse** `A^-1` undoes `A`: `A^-1 A = I`. Only some square matrices have
+one. For `[[2, 1], [1, 1]]` the inverse is `[[1, -1], [-1, 2]]`; multiply them
+out to check.
+
+A set of vectors is **linearly independent** if none of them can be built as a
+mix of the others. Their **span** is everything you can build by mixing them.
+In 2D, two arrows that do not lie on one line span the whole plane; two arrows
+on the same line only span that line. The **rank** of a matrix is the number of
+independent columns (it equals the number of independent rows). The matrix
+`[[1, 2], [2, 4]]` has rank 1: its second row is twice its first, so it
+squashes the whole plane onto a line. A square `n` by `n` matrix is invertible
+exactly when its rank is `n`.
+
+### Solving A x = b by elimination
+
+Take the system
+
+```
+2x +  y -  z =   8
+-3x -  y + 2z = -11
+-2x +  y + 2z =  -3
+```
+
+Written as `A x = b` with `A = [[2, 1, -1], [-3, -1, 2], [-2, 1, 2]]` and
+`b = (8, -11, -3)`. **Gaussian elimination** subtracts multiples of one row
+from the rows below it to make zeros under the diagonal (a triangular system),
+and then **back substitution** reads the unknowns off from the last row up. The
+answer is `x = 2, y = 3, z = -1`; substitute to check.
+
+**Partial pivoting.** At each column, swap up the row whose entry in that
+column is largest in absolute value. Two reasons. First, if the entry you need
+is exactly 0 you cannot divide by it (the system `[[0, 1], [1, 0]]` needs a
+swap). Second, dividing by a tiny number magnifies rounding errors; picking the
+largest candidate keeps the multipliers at most 1 in size. Elimination costs
+about `n^3` steps, the same order as a matrix product.
+
+**A zero pivot after swapping means the matrix is singular**: no unique
+solution. In floating point "zero" needs a tolerance, so the challenge treats a
+pivot smaller than `1e-12` in absolute value as singular.
+
+**Why you solve and never invert.** You could compute `x = A^-1 b`. Libraries
+do not: computing the inverse is more work than one solve and, in general, no
+more accurate. NumPy's documentation describes `numpy.linalg.solve` as using
+the LAPACK routine `gesv` and recommends `lstsq` when the matrix is not full
+rank. The extra point that solving is usually preferred to inverting is
+standard numerical practice (TODO-VERIFY a numerical analysis text before
+quoting a precise accuracy statement).
+
+### Determinant
+
+For a 2 by 2 matrix `[[a, b], [c, d]]` the determinant is `a*d - b*c`. It is
+the factor by which the matrix scales areas (volumes in 3D, and so on); a
+negative sign means the plane is flipped over like a page. `[[2, 0], [0, 3]]`
+has determinant 6: areas grow 6 times. `[[1, 2], [2, 4]]` has determinant
+`4 - 4 = 0`: everything is flattened onto a line, so area becomes 0 and there
+is no way back. **A square matrix is invertible exactly when its determinant is
+not 0.** In practice you rarely compute determinants for big matrices; you
+watch the pivots in elimination.
+
+### Eigenvectors and eigenvalues
+
+Most arrows change direction when a matrix acts on them. Some special arrows
+only get stretched or shrunk, and stay on their own line. Such a vector `v`
+satisfies `A v = lambda v`: it is an **eigenvector** and the stretch factor
+`lambda` is its **eigenvalue**.
+
+For `A = [[2, 1], [1, 2]]`: `A (1, 1) = (3, 3)`, so `(1, 1)` is an eigenvector
+with eigenvalue 3. And `A (1, -1) = (1, -1)`, so `(1, -1)` has eigenvalue 1.
+
+**Power iteration** finds the biggest one with almost no machinery: start from
+any vector, multiply by `A`, repeat (and rescale if the numbers grow). The
+direction turns toward the eigenvector with the largest eigenvalue. Starting
+from `(1, 0)` with the matrix above, the vectors are `(2, 1)`, `(5, 4)`,
+`(14, 13)`, `(41, 40)`, and the stretch ratio of the first entry settles near 3
+(2.0, 2.5, 2.8, 2.93 for those four steps, then 2.976, 2.992 by my own arithmetic).
+
+**PCA at a glance (hedged).** Principal component analysis finds the
+directions along which data varies most. As I understand it these are the
+eigenvectors of the data's covariance matrix, sorted by eigenvalue. A later
+quest in the machine-learning realm goes deeper (TODO-VERIFY against the
+Mathematics for Machine Learning book before relying on details).
+
+### SVD at a glance
+
+Any matrix `A` can be written as `A = U S V^T`, where `U` and `V` are
+rotations (possibly with flips) and `S` is a diagonal matrix of non-negative
+numbers called *singular values*. Read it as: rotate, stretch along the axes,
+rotate again. The number of non-zero singular values is the rank, and
+keeping only the few largest gives a low-rank approximation of `A`. The
+Mathematics for Machine Learning book has chapter 4 on matrix decompositions
+(TODO-VERIFY the exact section on SVD and low-rank approximation before
+assigning pages). The ratio of the largest to the smallest singular value is
+the condition number, used in L4.
+
+### Batches, broadcasting and the linear layer
+
+A neural network layer computes `y = W x + b`. If `x` has `n_in` numbers and `W`
+has shape `(n_out, n_in)`, then `W x` has `n_out` numbers, and the bias `b` has
+`n_out` numbers too.
+
+To process a batch of `B` inputs at once, stack them as the rows of a matrix `X`
+of shape `(B, n_in)`. Then the layer is `X W^T + b`, shape `(B, n_out)`, with the
+bias added to every row. That last step is **broadcasting**: NumPy's rule is to
+compare shapes from the last dimension backwards, and two sizes fit when they
+are equal or one of them is 1. A `(B, n_out)` array plus a `(n_out,)` array
+works. The NumPy documentation's own failing example adds shapes `(4, 3)` and
+`(4,)` and gets `ValueError: operands could not be broadcast together`.
+
+The dangerous case is a *silent* broadcast: `(4, 3)` plus `(4, 1)` runs without
+an error and stretches the second array across the columns, which may not be
+what you meant. See L4.
+
+---
+
+## L3. Build it
+
+Two challenges, both pure Python with no libraries. They run in the browser
+editor (Pyodide); you can also run `python tests.py <file>` locally with the
+`SUBMISSION` variable set, as in the other quests.
+
+1. **`matmul`**. A matrix is a list of rows. Write `transpose(m)`,
+   `matmul(a, b)` and `matvec(m, v)`. Rules are strict: ragged or empty input
+   raises `ValueError`; mismatched inner dimensions raise `ValueError` whose
+   message shows both shapes, such as `(2, 3)`; the inputs are never modified;
+   the result is made of fresh row lists (the classic bug is `[[0] * n] * m`,
+   which repeats ONE row `m` times); integers stay integers. The tests check
+   associativity, that `AB` and `BA` differ, that `(AB)^T = B^T A^T`, and that a
+   60 by 60 product runs fast, which needs three plain loops and nothing clever.
+2. **`solve-system`**. Write `solve(a, b)` for a square matrix using Gaussian
+   elimination with partial pivoting. It must work when a diagonal entry is 0, must
+   prefer the largest pivot, must raise `ValueError` for a non-square matrix, a
+   length mismatch or a pivot below `1e-12` in absolute value, and must not
+   modify its inputs. The tests check your answer by computing the residual
+   `A x - b` and by comparing with an exact solution made with Python's
+   `fractions` module (exact rational arithmetic, no rounding).
+
+Compare with the previous quests: the gradient there was a vector, and a
+Jacobian was a matrix. Here you build the matrix machinery they rely on.
+
+---
+
+## L4. Production reality
+
+### Shapes are the number one bug
+
+Most "my model does not train" days start with a wrong shape. Habits that help:
+
+- Print `x.shape` after every step while you debug, and write the expected shape
+  in a comment next to each line.
+- Know your library's rule for `matmul` on 1-D inputs. The NumPy docs say that if
+  the first argument is 1-D a 1 is put in front of its shape (and removed from
+  the result), and if the second is 1-D a 1 is added at the end. Stacks of
+  matrices (more than 2 dimensions) are multiplied matrix by matrix, with the
+  leading dimensions broadcast.
+- Be suspicious of any code that "works" after you add a dimension to make
+  shapes agree. A silent broadcast gives a wrong answer with no error. A
+  common example: a loss of shape `(B, 1)` minus targets of shape `(B,)`
+  broadcasts to `(B, B)`.
+
+### Precision: float32 versus float64
+
+Python's own `float` is a 64-bit double, whose machine epsilon (the gap between
+1.0 and the next number) is about `2.2e-16`; the Python documentation defines
+`sys.float_info.epsilon` this way. Deep learning usually uses 32-bit floats (and
+smaller types such as 16-bit) for speed and memory. For float32 the same gap is
+about `1.19e-7`, so `1.0 + 1e-8` is still exactly `1.0`; I checked this with a
+float32 round trip in Python. Consequences:
+
+- A sum of a million numbers can lose digits. Libraries sum carefully, but your
+  own loop may not.
+- Comparing floats with `==` after any arithmetic is a bug; use a tolerance.
+- When you debug a numeric problem, rerun in float64 first. If it disappears,
+  it was precision.
+
+### Condition number and near-singular systems
+
+The **condition number** of a matrix is the norm of `A` times the norm of its
+inverse. NumPy's `numpy.linalg.cond` defaults to the 2-norm, computed with the
+SVD, so by default it is the ratio of the largest to the smallest singular
+value. A small condition number (close to 1) means small errors stay small. A
+huge one means the matrix is almost singular and small input errors are
+amplified a lot.
+
+A concrete case, with my own arithmetic. `A = [[1, 1], [1, 1.0001]]` has
+condition number about `4.0e4`. With `b = (2, 2.0001)` the solution is
+`(1, 1)`. Change the second entry of `b` by just `0.0001`, to `2.0002`, and the
+solution jumps to `(0, 2)`. A change of 1e-4 in the input moved the answer by
+about 1. Elimination did nothing wrong; the problem itself is touchy. In
+practice you check the residual and the condition number, and ask whether your
+data is accurate enough to deserve an exact-looking answer.
+
+Pivoting matters too. For `[[1e-10, 1], [1, 1]]`
+with `b = (1, 2)`, dividing by the tiny first entry without swapping gives an
+answer about `1.00000008` where the true first unknown is `1.0000000001`: that is
+my own arithmetic, with an error near 1e-7 instead of near 1e-16.
+
+**Never invert to solve.** The same lesson in one line: use `solve`, or a
+factorisation you reuse, and not `inv(A) @ b`. If the matrix is not full rank,
+use least squares.
+
+### Memory layout and BLAS at a glance
+
+A matrix in memory is one long strip of numbers. *Row-major* order stores one
+row after another; *column-major* stores one column after another. Looping in
+the order the data is laid out is much faster, because a cache line brings in
+the neighbours. NumPy arrays default to row-major (TODO-VERIFY the current
+default and the `order` argument in the NumPy docs before relying on this).
+Python lists of lists, as in the challenges, are worse still: each row is a
+separate object holding references to number objects.
+
+The NumPy `linalg` page says its functions rely on BLAS and LAPACK, the
+standard libraries for dense matrix work, and that optimised versions such as
+OpenBLAS or MKL are preferred and can use several threads. The `numpy.matmul` page says
+it uses an optimized BLAS library when possible. Practical rule: never write
+your own triple loop for large matrices when a library call exists. The
+challenge is for learning; a real `A @ B` can be thousands of times faster.
+
+A real library sample, read-only:
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+A = np.array([[2.0, 1.0, -1.0], [-3.0, -1.0, 2.0], [-2.0, 1.0, 2.0]])
+b = np.array([8.0, -11.0, -3.0])
+x = np.linalg.solve(A, b)        # [ 2.  3. -1.]  (up to rounding)
+print(np.allclose(A @ x, b))     # True: check the residual
+print(np.linalg.cond(A))         # how touchy the problem is
+```
+
+---
+
+## L5. Frontier
+
+Read these in order and look for the stated thing:
+
+1. Hu et al., *LoRA: Low-Rank Adaptation of Large Language Models* (arXiv
+   2106.09685). The abstract says the method freezes the pre-trained weights and
+   trains small injected rank decomposition matrices instead. For GPT-3 175B
+   compared with full fine-tuning using Adam, it reports 10,000 times fewer
+   trainable parameters and 3 times less GPU memory, with quality on par or better
+   on the models they tested. Read for: how a low-rank update replaces a full
+   matrix of changes.
+2. 3Blue1Brown, *Essence of linear algebra*: the visual explanation of linear
+   maps, determinants and eigenvectors.
+3. Strang's MIT 18.06 lectures (OpenCourseWare): elimination, the four
+   fundamental subspaces, and SVD, from the person who wrote the textbook.
+
+**Why low rank is useful.** A weight matrix `W` of shape `(d, d)` has `d * d`
+numbers. A rank-`r` matrix can be written as a product of a `(d, r)` and an
+`(r, d)` matrix, which has only `2 * d * r` numbers. With `d = 4096` and `r = 8`
+that is `65,536` against `16,777,216`. The LoRA idea, as I understand it from the
+abstract, is to learn only a low-rank *change* to a frozen `W`. The precise
+construction, the matrix names and the choice of `r` are in the paper's body:
+TODO-VERIFY before quoting them. Whether the changes needed to adapt a model
+really are low rank is an empirical bet that the paper tests, not a theorem.
+
+**Matmul as the cost centre (hedged).** In a transformer most of the arithmetic
+is matrix multiplication: the linear layers, the attention scores and the
+attention-weighted sums. GPUs include hardware specialised for small
+matrix-multiply-accumulate blocks (NVIDIA calls it tensor cores), which is a big
+reason training is fast on them. I have not verified current figures, so
+TODO-VERIFY the vendor documentation and a transformer cost analysis before
+quoting any numbers about speed or the share of compute.
+
+Open questions to carry forward: faster-than-cubic matrix multiplication
+algorithms (known in theory, rarely used in practice, TODO-VERIFY), structured
+and sparse matrices, and how low-precision number formats change which
+linear algebra is safe.
+
+---
+
+## Game
+
+No mini-game yet for this quest: the existing games
+[Gradient Hiker](/games/gradient-hiker/) and
+[Loss Mountains](/games/loss-mountains/) let you feel vectors and gradients in
+action.

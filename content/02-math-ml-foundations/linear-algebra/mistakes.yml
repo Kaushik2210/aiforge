@@ -1,0 +1,35 @@
+- mistake: "Multiplying matrices with mismatched inner dimensions, or trusting a shape that merely happens to fit."
+  why: "A product (m, k)(k, n) needs the two inner numbers equal. A matrix that is square, or a transpose in the wrong place, can make the shapes fit and the result meaningless."
+  detect: "Write the shapes next to each line of code. A product whose inner numbers differ raises an error in a good library; a transposed product that runs but gives nonsense needs the shape comments to catch it."
+
+- mistake: "Assuming AB equals BA."
+  why: "Matrix multiplication is not commutative: AB usually differs from BA, and one of them may not even exist. For A = [[1, 2], [3, 4]] and B = [[0, 1], [1, 0]], AB swaps the columns of A while BA swaps its rows."
+  detect: "A formula you rearranged gives different numbers. Check with a tiny concrete example, and remember that the transpose of a product reverses the order."
+
+- mistake: "Building a matrix with [[0] * n] * m."
+  why: "Multiplying a list repeats references to the same inner list, so all rows are one object. Setting one entry changes the entry in every row."
+  detect: "Changing m[0][1] changes m[1][1] too. Build rows with a comprehension, [[0] * n for _ in range(m)], and test that result rows are different objects."
+
+- mistake: "Inverting a matrix to solve a linear system."
+  why: "Forming the inverse costs more than one solve and is usually no more accurate. For a nearly singular matrix the inverse can be hugely inaccurate."
+  detect: "Search the code for inv(A) @ b or A**-1. Replace it with a solve call, then check the residual A x - b."
+
+- mistake: "Elimination without pivoting, or swapping the matrix rows but forgetting the right-hand side."
+  why: "A zero on the diagonal makes elimination divide by zero, and a tiny pivot magnifies rounding errors. When you swap rows of A you must swap the matching entries of b, because each row is an equation together with its constant."
+  detect: "Test [[0, 1], [1, 0]] and [[1e-10, 1], [1, 1]]. Always compute the residual A x - b and compare it with a small tolerance."
+
+- mistake: "Checking a matrix for singularity with == 0."
+  why: "In floating point a singular matrix often produces a pivot of 1e-16 instead of exactly 0, and a valid but touchy one can produce a small pivot too. A pure equality test misses the first and says nothing about the second."
+  detect: "Elimination returns huge values with no error. Compare the pivot with a tolerance suited to the scale of your data, and look at the condition number."
+
+- mistake: "Using a silent broadcast to make shapes fit."
+  why: "A (B, 1) array minus a (B,) array becomes (B, B) without an error, so a loss computed that way is wrong. The NumPy rule compares shapes from the last dimension backwards, and sizes fit when equal or 1."
+  detect: "The loss has a surprising shape or its value changes when you change the batch size. Print every shape, and assert the expected shape after each operation."
+
+- mistake: "Treating cosine similarity and the dot product as the same thing."
+  why: "The dot product grows with the lengths of the vectors; cosine similarity divides the lengths out. They agree only when the vectors have length 1."
+  detect: "Ranking changes after you rescale some vectors. Normalise to unit length first if you want cosine, and test with one vector multiplied by 10."
+
+- mistake: "Comparing floating-point results with == after matrix arithmetic."
+  why: "Summing products in a different order, or using float32, changes the last digits. Two correct implementations rarely agree to the last bit."
+  detect: "A test passes on one machine or order and fails on another. Compare with a tolerance (relative and absolute) and run in float64 while debugging."

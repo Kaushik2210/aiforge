@@ -1,0 +1,41 @@
+- { id: c-vector, front: "Two ways to read a vector?", back: "As an arrow (a direction and a length) and as a list of numbers (features of one thing, such as one image or one word)." }
+- { id: c-dot, front: "Dot product of a and b?", back: "Multiply matching entries and add: a1*b1 + a2*b2 + ... It equals |a| * |b| * cos(angle)." }
+- { id: c-dot-signs, front: "What do the sign and size of a dot product tell you?", back: "Positive: pointing roughly the same way. Zero: at right angles. Negative: pointing roughly opposite ways." }
+- { id: c-projection, front: "Projection of a onto a unit vector u?", back: "The length of the shadow is a . u, and the shadow itself is (a . u) times u." }
+- { id: c-l2, front: "L2 norm of a vector?", back: "The straight-line length: the square root of the sum of squares. For (3, -4) it is 5." }
+- { id: c-l1, front: "L1 norm of a vector?", back: "The sum of absolute values (Manhattan distance). For (3, -4) it is 7. It is less sensitive to outliers than L2." }
+- { id: c-distance, front: "Distance between two vectors?", back: "The norm of their difference, for example the L2 norm of a - b." }
+- { id: c-cosine, front: "Cosine similarity?", back: "(a . b) / (|a| * |b|), between -1 and 1. It ignores length and keeps only direction." }
+- { id: c-cosine-embeddings, front: "Why do embeddings use cosine similarity?", back: "Similar meanings should point the same way, and vector length often carries nuisance information. For unit-length vectors the dot product equals the cosine." }
+- { id: c-linear-map, front: "What is a matrix as a linear map?", back: "A machine that turns arrows into arrows, keeping lines straight and the origin fixed. Its columns say where the basis arrows land." }
+- { id: c-columns, front: "How do you read a 2 by 2 matrix quickly?", back: "Column 1 is where (1, 0) lands; column 2 is where (0, 1) lands." }
+- { id: c-rotation-scale-shear, front: "Examples of 2 by 2 linear maps?", back: "Scaling [[2, 0], [0, 3]], 90-degree rotation [[0, -1], [1, 0]], shear [[1, 1], [0, 1]]." }
+- { id: c-matmul-shape, front: "Shape rule for A B?", back: "(m, k) times (k, n) gives (m, n). The inner dimensions must be equal." }
+- { id: c-matmul-entry, front: "What is entry (i, j) of A B?", back: "The dot product of row i of A with column j of B." }
+- { id: c-not-commutative, front: "Is AB equal to BA?", back: "Usually not. The order matters. Matrix multiplication is associative, A(BC) = (AB)C, but not commutative." }
+- { id: c-transpose, front: "Transpose of a product?", back: "(AB)^T = B^T A^T. The order reverses, and the shapes then fit." }
+- { id: c-identity, front: "What is the identity matrix?", back: "1 on the diagonal, 0 elsewhere. A I = I A = A. It is the do-nothing machine." }
+- { id: c-matmul-cost, front: "Cost of the naive product of two n by n matrices?", back: "About n^3 multiplications from three nested loops. Doubling n makes the work about 8 times larger." }
+- { id: c-inverse, front: "What is the inverse of a matrix?", back: "The matrix A^-1 with A^-1 A = I. It exists only for square matrices of full rank (non-zero determinant)." }
+- { id: c-independence, front: "Linearly independent vectors?", back: "None of them can be built as a mix of the others. Their span is everything you can build by mixing them." }
+- { id: c-rank, front: "What is the rank of a matrix?", back: "The number of independent columns (equal to the number of independent rows). An n by n matrix is invertible exactly when its rank is n." }
+- { id: c-elimination, front: "Gaussian elimination in two phases?", back: "Forward elimination makes the matrix upper triangular; back substitution then reads off the unknowns from the last row up." }
+- { id: c-pivoting, front: "What is partial pivoting and why use it?", back: "Swap up the row with the largest absolute value in the current column (and swap the right-hand side too). It avoids dividing by zero and keeps rounding errors small." }
+- { id: c-singular-pivot, front: "How does elimination detect a singular matrix?", back: "A pivot that is zero, or smaller than a tolerance, after pivoting. The tolerance in this quest is 1e-12 in absolute value." }
+- { id: c-solve-not-inv, front: "Solve or invert?", back: "Solve A x = b with a solver. Forming the inverse costs more and is usually no more accurate." }
+- { id: c-determinant, front: "What does the determinant mean?", back: "The factor by which the matrix scales area (or volume). Zero means everything is flattened, so the matrix is singular and has no inverse." }
+- { id: c-det-2x2, front: "Determinant of [[a, b], [c, d]]?", back: "a*d - b*c." }
+- { id: c-eigen, front: "Eigenvector and eigenvalue?", back: "A v = lambda v: the matrix only stretches v by the factor lambda and keeps it on its own line." }
+- { id: c-power-iteration, front: "Idea of power iteration?", back: "Multiply a vector by A again and again (rescaling). It turns toward the eigenvector with the largest eigenvalue." }
+- { id: c-pca, front: "PCA in one line (hedged)?", back: "Finds the directions of greatest variance in data, which are the eigenvectors of the covariance matrix; keep the top few to reduce dimension." }
+- { id: c-svd, front: "SVD in one line?", back: "A = U S V^T: rotate, stretch along the axes by the singular values, rotate again. Keeping the biggest singular values gives a low-rank approximation." }
+- { id: c-linear-layer, front: "A linear layer?", back: "y = W x + b. W has shape (out, in), x has length in, and the bias b has length out." }
+- { id: c-batch, front: "How is a batch passed through a linear layer?", back: "Stack inputs as rows of X with shape (B, in); the layer is X W^T + b with shape (B, out), and the bias is broadcast across rows." }
+- { id: c-broadcast, front: "NumPy broadcasting rule?", back: "Compare shapes from the last dimension backwards; two sizes fit if they are equal or one of them is 1." }
+- { id: c-silent-broadcast, front: "Why can broadcasting hide a bug?", back: "A (B, 1) array minus a (B,) array silently becomes (B, B). No error is raised, but the numbers are wrong. Print shapes." }
+- { id: c-condition, front: "What is the condition number?", back: "Norm of A times norm of A inverse; with the 2-norm it is the largest singular value over the smallest. Large means small input errors can cause large errors in x." }
+- { id: c-float32, front: "float32 versus float64 precision?", back: "float32 has a machine epsilon of about 1.2e-7 and float64 about 2.2e-16. Rerun in float64 to see whether a bug is precision." }
+- { id: c-layout, front: "Row-major versus column-major?", back: "Row-major stores row after row; column-major stores column after column. Looping in storage order is faster because of caches." }
+- { id: c-blas, front: "What are BLAS and LAPACK?", back: "Standard libraries for dense linear algebra. NumPy relies on them for linalg functions (and says matmul uses an optimized BLAS when possible), preferring builds such as OpenBLAS or MKL." }
+- { id: c-lora, front: "LoRA in one line (from the abstract)?", back: "Freeze the pre-trained weights and train small injected rank-decomposition matrices; for GPT-3 175B it reports 10,000 times fewer trainable parameters than full fine-tuning with Adam." }
+- { id: c-low-rank, front: "Why is a low-rank matrix cheap to store?", back: "A rank-r matrix of size d by d is a (d, r) times an (r, d) matrix: 2*d*r numbers instead of d*d." }

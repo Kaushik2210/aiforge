@@ -1,0 +1,18 @@
+id: linear-algebra-boss
+passMark: 0.8
+timeLimitSeconds: 900
+quizItems:
+  - cosine-ignores-length
+  - matmul-output-shape
+  - predict-matmul
+  - transpose-of-product
+  - spot-bug-shared-rows
+  - spot-bug-pivot-swap
+  - determinant-meaning
+  - solve-not-invert
+  - broadcast-shapes
+  - condition-number
+challenges:
+  - matmul
+  - solve-system
+interleaveFrom: []
