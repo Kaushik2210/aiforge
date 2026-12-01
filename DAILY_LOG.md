@@ -810,3 +810,21 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 2: ML fundamentals (the last Realm 2 quest), then Realm 3.
+
+## Day 33: Realm 2 is complete, Machine learning fundamentals
+
+What shipped
+- Quest `ml-fundamentals` (Realm 2, fifth and last planned quest): L1 to L5 lesson with Mira, 20 quiz items (4 predict-output, 3 spot-bug), 33 cards, 10 interview questions, 9 mistakes, 17 sources, boss. It ties the Realm 2 maths into the learning loop and honest evaluation: train, validation and test sets, cross-validation, over and underfitting, regularisation, the accuracy paradox, baselines, and production issues. It says the in-browser runner has no NumPy or scikit-learn; the scikit-learn snippet is marked not runnable here.
+- Challenges: `classification-metrics` (confusion counts, accuracy, precision, recall, F1, macro F1 with a stated zero-denominator rule; 28 mutants caught) and `knn-classify` (Euclidean kNN with exact tie rules; 31 mutants caught). Realm 2 counts 5 quests.
+
+Sources: scikit-learn user guide and API pages, Dive into Deep Learning, Mathematics for Machine Learning, The Elements of Statistical Learning, Domingos (Communications of the ACM, 2012), Google Rules of Machine Learning, four arXiv abstracts (scaling laws, double descent and foundation models).
+
+Review
+- A separate reviewer recomputed 360 metric values and 200 kNN predictions with exact fractions and resolved the writer's open items: the Domingos year and venue, scikit-learn's zero_division default (warn, acting as 0.0, matching the challenge rule), real MML and ESL section numbers, and a wrong Rules of ML citation. It scoped the bias-variance split to squared error, softened two absolute claims, closed contract gaps (labels that compare equal such as 1, 1.0 and True are one label; NaN is unsupported) and added hidden tests and mutants for two wrong solutions that slipped through.
+- My checks: verify, site build and the full e2e suite (122) pass. Quiz answers are spread exactly 5/5/5/5.
+
+TODO-VERIFY / not done
+- The ESL and MML chapter bodies were not read, only their contents pages. Scaling-law exponents and benchmark contamination are hedged in L5. The 5-second performance limit in the kNN test is generous and not in the docstring. Not run in the in-browser editor beyond the runner integration test.
+
+Tomorrow
+- Realm 2 is built. Next: Realm 3 (Data engineering: NumPy, pandas, SQL, data leakage) or polish.
