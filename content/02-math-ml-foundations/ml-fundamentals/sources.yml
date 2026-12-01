@@ -1,0 +1,118 @@
+- title: "A Few Useful Things to Know About Machine Learning (Pedro Domingos, Communications of the ACM, vol. 55, no. 10, October 2012, pages 78 to 87)"
+  url: "https://homes.cs.washington.edu/~pedrod/papers/cacm12.pdf"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "The three-part view (representation, evaluation, optimisation), why generalisation is the goal and why test data must be kept apart, and the lesson headings 'Data Alone Is Not Enough' (no free lunch), 'Overfitting Has Many Faces' (bias and variance), 'Feature Engineering Is The Key' and 'More Data Beats a Cleverer Algorithm'. Venue, year and pages confirmed from the page headers of the PDF read this session (Communications of the ACM, October 2012, vol. 55, no. 10, DOI 10.1145/2347736.2347755). The paper also names information gain as the score used by its example decision tree learner."
+
+- title: "scikit-learn user guide: 3.1 Cross-validation, evaluating estimator performance"
+  url: "https://scikit-learn.org/stable/modules/cross_validation.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "Why fitting and scoring on the same data is a methodological mistake, held-out test sets, KFold, StratifiedKFold (the 45 versus 5 example) and TimeSeriesSplit (the 6-sample example), and how a Pipeline avoids leaking scaler statistics into the held-out fold. Read on version 1.9.1 as fetched this session."
+
+- title: "scikit-learn user guide: 12 Common pitfalls and recommended practices"
+  url: "https://scikit-learn.org/stable/common_pitfalls.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "Inconsistent preprocessing (the unscaled-test-data MSE example), data leakage and how to avoid it (the feature-selection example on random data), and controlling randomness with random_state. The numbers quoted in the lesson are the ones printed on the page (a test MSE of 62.80... when the test data is left unscaled versus 0.90... when it is transformed, and an accuracy of 0.76 for the leaky feature selection versus 0.5 for the correct one); the printed values are truncated, so the lesson says 'about'."
+
+- title: "scikit-learn user guide: 3.4 Metrics and scoring (classification metrics)"
+  url: "https://scikit-learn.org/stable/modules/model_evaluation.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "Definitions of accuracy, the confusion matrix, precision, recall, F-measures, the macro, weighted and micro averages, ROC curves and roc_auc_score, and, in the F-measure part (3.4.4.9), the note that F1 for a set of exclusively true negatives is 0 by default and can be changed with zero_division. Classification metrics are section 3.4.4 on the version fetched this session (1.9.1). Part of this long page was not read, so the ROC section was not checked against the page."
+
+- title: "Dive into Deep Learning: Generalization (linear regression chapter)"
+  url: "https://d2l.ai/chapter_linear-regression/generalization.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "Training versus generalisation error, underfitting and overfitting with the polynomial experiment, the bias and variance remark, training, validation and test data, and K-fold cross-validation. The page showed section 2.6 on the version fetched this session; numbering can differ between versions."
+
+- title: "Dive into Deep Learning: Linear Regression"
+  url: "https://d2l.ai/chapter_linear-regression/linear-regression.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "The squared loss, the closed-form solution (normal equations), minibatch stochastic gradient descent, and why the closed form is not available or practical for big data, other losses and deep networks. Section 2.1 on the version fetched this session."
+
+- title: "Dive into Deep Learning: Environment and Distribution Shift"
+  url: "https://d2l.ai/chapter_linear-classification/environment-and-distribution-shift.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "Covariate shift, label shift and concept shift with their examples, and the feedback-loop discussion. Section 3.6 on the version fetched this session."
+
+- title: "Rules of Machine Learning: Best Practices for ML Engineering (Martin Zinkevich, Google)"
+  url: "https://developers.google.com/machine-learning/guides/rules-of-ml"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "Training-serving skew and its causes, the rules that defend against it (29, 32 and 37), and the advice to start with a simple first model that becomes your baseline (Rule 4, 'Keep the first model simple and get the infrastructure right')."
+
+- title: "scikit-learn user guide: Linear Models (least squares, ridge, logistic regression)"
+  url: "https://scikit-learn.org/stable/modules/linear_model.html"
+  type: docs
+  primary: false
+  verifiedOn: 2026-12-01
+  readFor: "Ordinary least squares and its sensitivity to nearly collinear columns, ridge regression and the alpha penalty, and logistic regression as a classifier built on the sigmoid with an inverse regularisation strength C."
+
+- title: "scikit-learn user guide: Nearest Neighbors and Decision Trees; Clustering (k-means)"
+  url: "https://scikit-learn.org/stable/modules/neighbors.html"
+  type: docs
+  primary: false
+  verifiedOn: 2026-12-01
+  readFor: "The nearest neighbours classification section (the role of k, uniform versus distance weights). The sibling pages https://scikit-learn.org/stable/modules/tree.html (advantages and disadvantages of decision trees) and https://scikit-learn.org/stable/modules/clustering.html (the K-means section: inertia, Lloyd's algorithm, k-means++, local minima) were read for the same purpose."
+
+- title: "Mathematics for Machine Learning (Deisenroth, Faisal and Ong): chapter 8 When Models Meet Data, chapter 9 Linear Regression"
+  url: "https://mml-book.github.io/"
+  type: book
+  primary: false
+  verifiedOn: 2026-12-01
+  readFor: "The chapter contents as listed in the book PDF (2024 draft) read this session. Chapter 8 When Models Meet Data: 8.1 Data, Models, and Learning; 8.2 Empirical Risk Minimization (8.2.2 Loss Function for Training, 8.2.3 Regularization to Reduce Overfitting, 8.2.4 Cross-Validation to Assess the Generalization Performance); 8.3 Parameter Estimation; 8.6 Model Selection (8.6.1 Nested Cross-Validation). Chapter 9 Linear Regression: 9.2 Parameter Estimation (9.2.1 Maximum Likelihood Estimation, 9.2.2 Overfitting in Linear Regression, 9.2.4 MAP Estimation as Regularization). Section titles only: the lesson does not quote the chapters."
+
+- title: "The Elements of Statistical Learning (Hastie, Tibshirani and Friedman)"
+  url: "https://hastie.su.domains/ElemStatLearn/"
+  type: book
+  primary: false
+  verifiedOn: 2026-12-01
+  readFor: "The table of contents of the book (read from an archived copy, because the live site shows a bot check to scripts): 2.3.2 Nearest-Neighbor Methods; 3.4.1 Ridge Regression; chapter 7 Model Assessment and Selection with 7.2 Bias, Variance and Model Complexity, 7.3 The Bias-Variance Decomposition and 7.10 Cross-Validation (7.10.1 K-Fold Cross-Validation); chapter 13 Prototype Methods and Nearest-Neighbors. Only the contents pages were read, not the chapters."
+
+- title: "Reconciling modern machine learning practice and the bias-variance trade-off (Belkin, Hsu, Ma and Mandal)"
+  url: "https://arxiv.org/abs/1812.11118"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "The abstract's claim that a double descent curve extends the classic U-shaped risk curve once a model passes the point where it fits the training data exactly. Read the body for the settings in which it appears."
+
+- title: "Scaling Laws for Neural Language Models (Kaplan et al.)"
+  url: "https://arxiv.org/abs/2001.08361"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "The abstract's findings: loss follows predictable trends with model size, data and compute, and larger models are more sample-efficient. The abstract also says the loss follows a power law over some trends spanning more than seven orders of magnitude. The lesson uses no fitted exponents, because the body was not read."
+
+- title: "Training Compute-Optimal Large Language Models (Hoffmann et al., the Chinchilla paper)"
+  url: "https://arxiv.org/abs/2203.15556"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "The abstract's finding from over 400 trained models that parameters and training tokens should grow together, and the 70 billion parameter model trained on about four times more data than the 280 billion parameter Gopher with the same compute."
+
+- title: "On the Opportunities and Risks of Foundation Models (Bommasani et al.)"
+  url: "https://arxiv.org/abs/2108.07258"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "The abstract's definition of a foundation model (trained on broad data at scale, adaptable to many downstream tasks) and its points on homogenisation and limited understanding."
+
+- title: "scikit-learn API reference: sklearn.metrics.f1_score (and precision_score)"
+  url: "https://scikit-learn.org/stable/modules/generated/sklearn.metrics.f1_score.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-01
+  readFor: "The zero_division parameter: its default is 'warn', which acts like 0 but also raises a warning, and the other options are 0.0, 1.0 and nan. For f1 the score is undefined when tp, fp and fn are all 0 and is then set to 0.0 with an UndefinedMetricWarning by default. The precision_score page (same folder, precision_score.html) says the same for a zero precision denominator."

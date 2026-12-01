@@ -1,0 +1,301 @@
+- id: supervised-vs-unsupervised
+  question: You have 10,000 customer records with no labels and you want to find groups of similar customers. Which kind of learning is this?
+  options:
+  - Unsupervised learning (for example clustering with k-means)
+  - Supervised classification
+  - Supervised regression
+  - Reinforcement learning
+  answer: 0
+  explanation: Unsupervised learning looks for structure in data that has no labels, and grouping similar points is clustering. Supervised learning needs a label for every example, and reinforcement learning needs an agent that acts and receives rewards.
+  whyWrong:
+    "1": Classification needs labelled examples of each class to learn from, and here there are none.
+    "2": Regression predicts a number from labelled examples, and there is no target number here.
+    "3": There is no agent taking actions and receiving rewards in this task.
+- id: three-parts-of-a-learner
+  question: According to the "representation, evaluation, optimisation" view of learning algorithms, which part of linear regression with the squared loss trained by gradient descent is the "optimisation"?
+  options:
+  - The straight line w * x + b
+  - Gradient descent, the procedure that searches for good values of w and b
+  - The mean squared error
+  - The training data
+  answer: 1
+  explanation: The representation is the family of functions the learner can express (lines), the evaluation is the score that ranks candidates (the mean squared error) and the optimisation is the search for the best candidate, here gradient descent.
+  whyWrong:
+    "0": The line is the representation, the set of functions the model can express.
+    "2": The squared error is the evaluation, the score that tells good lines from bad ones.
+    "3": Data is the input to all three parts, and it is not one of the parts of the algorithm.
+- id: predict-baseline-mse
+  kind: predict-output
+  question: What does this print? Think of it as the error of the "always predict the mean" baseline.
+  code: |
+    ys = [2, 3, 5, 4]
+    mean = sum(ys) / len(ys)
+    print(sum((y - mean) ** 2 for y in ys) / len(ys))
+  options:
+  - "0.45"
+  - "5.0"
+  - "1.25"
+  - "3.5"
+  answer: 2
+  explanation: The mean is 3.5. The squared errors are 2.25, 0.25, 2.25 and 0.25, which add up to 5.0, and dividing by 4 gives 1.25. A fitted line on the same points reaches 0.45, so it clearly beats this baseline.
+  whyWrong:
+    "0": 0.45 is the mean squared error of the best fitted line on these points, not of the mean baseline.
+    "1": 5.0 is the sum of the squared errors, but the code divides by the number of points.
+    "3": 3.5 is the mean of the labels, which is the baseline's prediction, not its error.
+- id: closed-form-vs-gradient-descent
+  question: Linear regression has a closed-form solution (the normal equations), yet deep learning trains with gradient descent. What is the main reason?
+  options:
+  - Gradient descent always finds a lower loss than the closed form
+  - The closed form only works for one feature
+  - Closed forms are not accurate
+  - For a different loss such as cross-entropy, or for stacked nonlinear layers, there is no closed form, and solving the normal equations scales badly to huge data
+  answer: 3
+  explanation: The normal equations exist for the squared loss with a linear model. Cross-entropy and neural networks have no such formula, and even for linear models the cost grows quickly with the number of features and examples, so an iterative method that takes cheap steps is the general tool.
+  whyWrong:
+    "0": On a linear model with squared loss both reach the same minimum. The closed form is exact, gradient descent only gets close.
+    "1": The normal equations handle many features with matrices. One feature was only our hand example.
+    "2": When it applies, the closed form is exact. The issue is where it applies and how it scales.
+- id: predict-sigmoid
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import math
+    z = 2
+    print(round(1 / (1 + math.exp(-z)), 3))
+  options:
+  - "0.881"
+  - "0.119"
+  - "0.5"
+  - "2.0"
+  answer: 0
+  explanation: The sigmoid of 2 is 1 / (1 + e^-2) = 1 / 1.1353 = 0.881. Positive scores give probabilities above 0.5, and the sigmoid of -2 would be 0.119.
+  whyWrong:
+    "1": 0.119 is the sigmoid of -2, with the opposite sign of z.
+    "2": 0.5 is the sigmoid of 0, and z here is 2.
+    "3": The sigmoid always returns a value between 0 and 1, so 2.0 is impossible.
+- id: accuracy-paradox
+  question: 10 of 1,000 transactions are fraud. A model that predicts "not fraud" for every transaction has what accuracy and what recall for the fraud class?
+  options:
+  - Accuracy 0.5 and recall 0.5
+  - Accuracy 0.99 and recall 0.0
+  - Accuracy 0.99 and recall 0.99
+  - Accuracy 0.01 and recall 0.0
+  answer: 1
+  explanation: It is right on the 990 honest transactions, so accuracy is 990 / 1000 = 0.99. It never flags a fraud, so it finds none of the 10 and the recall is 0 / 10 = 0. This is why accuracy alone misleads on imbalanced data.
+  whyWrong:
+    "0": Nothing about the model or the data produces 0.5.
+    "2": The recall is the fraction of the real fraud that was found, and none was found.
+    "3": 0.01 is the fraction of fraud in the data, not the model's accuracy.
+- id: predict-f1
+  kind: predict-output
+  question: What does this print?
+  code: |
+    tp, fp, fn = 8, 12, 2
+    print(round(2 * tp / (2 * tp + fp + fn), 3))
+  options:
+  - "0.4"
+  - "0.8"
+  - "0.533"
+  - "0.6"
+  answer: 2
+  explanation: Precision is 8 / 20 = 0.4 and recall is 8 / 10 = 0.8. Their harmonic mean is 2 * 0.4 * 0.8 / 1.2 = 0.533, which is also 16 / 30. It is closer to the smaller of the two numbers than the arithmetic mean 0.6.
+  whyWrong:
+    "0": 0.4 is the precision tp / (tp + fp), not the F1.
+    "1": 0.8 is the recall tp / (tp + fn), not the F1.
+    "3": 0.6 is the arithmetic mean of precision and recall. F1 is the harmonic mean, which is lower when the two differ.
+- id: spot-bug-scaling-leak
+  kind: spot-bug
+  question: This code should standardise a feature and then split the data. The reported test score is suspiciously good. What is the bug?
+  code: |
+    data = load_feature_column()        # 1,000 numbers
+    mean = sum(data) / len(data)
+    var = sum((x - mean) ** 2 for x in data) / len(data)
+    scaled = [(x - mean) / var ** 0.5 for x in data]
+    train, test = scaled[:800], scaled[800:]
+  options:
+  - The variance should divide by n - 1
+  - Slicing a list creates a copy, which is slow
+  - The data should be scaled after the model is trained
+  - The scaler statistics are computed from all 1,000 values, including the test rows, so information from the test set leaks into training
+  answer: 3
+  explanation: This is data leakage. Split first, compute the mean and standard deviation from the training rows only, and then apply those same numbers to the test rows. Putting the steps in a pipeline does that automatically in cross-validation.
+  whyWrong:
+    "0": The divisor changes the number by a tiny amount at n = 1,000, but it does not leak any test information.
+    "1": Copying a slice is cheap here and has nothing to do with the inflated score.
+    "2": Scaling happens before training. The fix is to fit the scaling on the training part only.
+- id: spot-bug-tuning-on-test
+  kind: spot-bug
+  question: This code chooses k for a nearest-neighbour model and then reports the score. What is wrong with the process?
+  code: |
+    best_k, best_score = None, -1
+    for k in [1, 3, 5, 7, 9, 11]:
+        score = accuracy_on(test_set, model_with(k))
+        if score > best_score:
+            best_k, best_score = k, score
+    print("Test accuracy:", best_score)
+  options:
+  - The test set was used to choose k, so the reported score is optimistic. Choose k on a validation set (or by cross-validation) and use the test set once at the end
+  - The loop should try even values of k too
+  - The model should be trained on the test set
+  - best_score should start at 1
+  answer: 0
+  explanation: Picking the best of several settings by their test score makes the test set part of the selection, so the maximum is biased upwards. Use validation data to choose k, then evaluate the one chosen model on the untouched test set.
+  whyWrong:
+    "1": Odd values of k are normal for two classes, and trying more values would make the selection bias worse.
+    "2": Training on the test set would be an even worse leak.
+    "3": Starting at 1 would mean no model could ever be the best.
+- id: spot-bug-shuffled-time
+  kind: spot-bug
+  question: This code builds train and test sets for predicting tomorrow's sales from the history of daily sales. Why is the test score unreliable?
+  code: |
+    import random
+    rows = load_daily_sales()           # ordered by date
+    random.shuffle(rows)
+    train, test = rows[:800], rows[800:]
+  options:
+  - random.shuffle is not random enough
+  - Shuffling mixes the future into the training set, so the model sees days after the ones it is tested on. Time-ordered data should be split by date, training on the past and testing on the future
+  - There are too few test rows
+  - The rows should be sorted by sales
+  answer: 1
+  explanation: A real forecasting model only has the past. A random split lets it train on days that come after some test days, which makes the task easier than reality. Split by time, for example with a time-ordered cross-validation scheme.
+  whyWrong:
+    "0": The quality of the shuffle is not the problem. Even a perfect shuffle breaks the time order.
+    "2": 200 rows is a reasonable test size here, and the order problem is far bigger.
+    "3": Sorting by the target would leak the answer into the order.
+- id: overfitting-symptom
+  question: A model scores 99 percent accuracy on its training set and 71 percent on its validation set. What is the most likely diagnosis and a sensible first step?
+  options:
+  - Underfitting (high bias). Make the model more complex
+  - The metric is broken, so ignore the validation score
+  - Overfitting (high variance). Try more data, a simpler model or regularisation, and early stopping
+  - The model is perfect, because the training score is so high
+  answer: 2
+  explanation: A big gap between a very high training score and a much lower validation score means the model memorised the training set, which is high variance. More data, a simpler model, regularisation or stopping earlier all narrow the gap.
+  whyWrong:
+    "0": Underfitting shows up as a poor training score, not a near-perfect one.
+    "1": The validation score is the honest estimate here, and the training score is the unreliable one.
+    "3": Training accuracy only shows that the model can fit the data it has seen.
+- id: underfitting-symptom
+  question: A model scores 62 percent on the training set and 60 percent on the validation set, and the baseline that predicts the majority class scores 58 percent. What does this suggest?
+  options:
+  - The model overfits, so add regularisation
+  - The validation set is leaking into training
+  - The model is ready to ship
+  - The model underfits (high bias), so a richer model, better features or longer training may help, and more data of the same kind alone will not
+  answer: 3
+  explanation: Both scores are low and close together, which is the signature of high bias. The model barely beats the baseline, so it has not learned much. Extra regularisation would make it even less flexible, and more rows alone do not fix a model that is too simple.
+  whyWrong:
+    "0": Overfitting shows a large gap between training and validation scores, and there is almost none here.
+    "1": A leak would make the validation score look too good, not almost the same as a weak training score.
+    "2": Beating the baseline by two points is well inside the noise of a small validation set. It is not a result to ship.
+- id: why-test-set-once
+  question: Why should the test set be used only once, for the final evaluation?
+  options:
+  - Every time you use it to choose something, it helps shape the model, so its score stops being an unbiased estimate of performance on new data
+  - Test data wears out when it is read twice
+  - The test set is always too small to use twice
+  - Models cannot be run on the same data twice
+  answer: 0
+  explanation: If you try many models or settings and keep the one with the best test score, the test set has taken part in the selection. The winning score is then biased upwards, and you have no clean data left to find out how good the winner really is.
+  whyWrong:
+    "1": Reading data does not use it up. The problem is statistical, not physical.
+    "2": Size is a separate question. A big test set that you tune against is still contaminated.
+    "3": You can run a model on the same data as often as you like. The trouble is making decisions based on the results.
+- id: why-stratify
+  question: A dataset has 45 examples of class 0 and 5 of class 1. Why use stratified k-fold cross-validation rather than plain k-fold?
+  options:
+  - It makes training faster
+  - It keeps about the same class proportions in every fold, so no fold ends up with no examples of the rare class
+  - It removes the need for a test set
+  - It increases the number of examples
+  answer: 1
+  explanation: With a rare class, an ordinary split can leave a fold with none of it, which makes the score for that fold meaningless. Stratification keeps the class ratio roughly the same in every fold.
+  whyWrong:
+    "0": Training cost is the same. Stratification only changes how the examples are assigned to folds.
+    "2": Cross-validation replaces a separate validation set, but a test set for the final number is still needed.
+    "3": It reuses the same examples and creates none.
+- id: l2-effect
+  question: You increase the strength lambda of the L2 penalty in ridge regression. What happens to the fitted weights?
+  options:
+  - They grow without limit
+  - They become exactly zero for all features
+  - They shrink towards zero, which makes the model less flexible
+  - They stay the same, and only the bias changes
+  answer: 2
+  explanation: The L2 penalty adds lambda times the sum of squared weights to the loss, so large weights become expensive and the optimum moves towards smaller ones. In the one-feature example 28 / (14 + lambda) the weight falls from 2 to 1 as lambda goes from 0 to 14.
+  whyWrong:
+    "0": A penalty on large weights pushes them in the opposite direction.
+    "1": L2 shrinks weights towards zero but does not normally set them exactly to zero. That is more typical of an L1 penalty.
+    "3": The penalty acts on the weights, so they are what changes.
+- id: knn-k-effect
+  question: In k-nearest neighbours, what usually happens to the decision boundary when you go from k = 1 to a much larger k?
+  options:
+  - It gets more jagged and overfits more
+  - Nothing changes, because k only affects speed
+  - It always gets more accurate
+  - It gets smoother, because noise points are outvoted, but real boundaries can blur (variance down, bias up)
+  answer: 3
+  explanation: With k = 1 every noisy point owns a little island of wrong predictions. Averaging over more neighbours outvotes the noise, but if k is too large the vote blurs real differences between the classes, which is underfitting.
+  whyWrong:
+    "0": That describes k = 1, which has the lowest bias and highest variance.
+    "1": k decides which neighbours vote, which changes predictions. It does not only affect speed.
+    "2": Accuracy usually rises and then falls as k grows. You find a good k by validation.
+- id: metric-by-cost
+  question: A screening test for a serious but treatable disease will be followed by a second, accurate test for anyone flagged. Which metric matters most for the first screen?
+  options:
+  - Recall, because a missed case is costly and a false alarm is cleared by the second test
+  - Precision, because false alarms are the worst outcome
+  - Plain accuracy, because it is a single number
+  - R squared
+  answer: 0
+  explanation: The metric should follow the cost of mistakes. Missing a sick patient is the expensive error here, and a false alarm only costs a follow-up test, so you want high recall and accept lower precision.
+  whyWrong:
+    "1": High precision would be the target if false alarms were costly and misses were cheap, which is the reverse of this case.
+    "2": Accuracy hides which kind of mistake is made, especially when the disease is rare.
+    "3": R squared is a regression metric. This is a classification problem.
+- id: predict-auc
+  kind: predict-output
+  question: What does this print? It counts how often a positive example gets a higher score than a negative one.
+  code: |
+    pos = [0.9, 0.6]
+    neg = [0.7, 0.3, 0.2]
+    wins = sum(p > n for p in pos for n in neg)
+    print(round(wins / (len(pos) * len(neg)), 3))
+  options:
+  - "0.667"
+  - "0.833"
+  - "0.5"
+  - "1.0"
+  answer: 1
+  explanation: There are 2 * 3 = 6 pairs. The score 0.9 beats all three negatives and 0.6 beats 0.3 and 0.2 but not 0.7, so 5 of 6 pairs are ordered correctly, which is 0.833. That fraction is the ROC-AUC of this ranking.
+  whyWrong:
+    "0": That would be 4 of 6 pairs, but 5 are ordered correctly.
+    "2": 0.5 is the AUC of a random ranking, and this ranking is better than that.
+    "3": 1.0 would need every positive to outscore every negative, but 0.6 is below 0.7.
+- id: simple-model-small-data
+  question: You have 80 labelled examples and 40 features. Why might a simple regularised linear model beat a very flexible model here?
+  options:
+  - Flexible models cannot be trained on less than 1,000 examples
+  - Simple models are always more accurate
+  - With so little data a flexible model has too much freedom and chases noise (high variance), while the simple model's assumptions limit that
+  - Linear models do not need a test set
+  answer: 2
+  explanation: When data is scarce, the many knobs of a flexible model are not pinned down by the examples, so it overfits. A simple model with strong assumptions has lower variance. No free lunch means the best choice always depends on the problem, so you still check on validation data.
+  whyWrong:
+    "0": A flexible model can be trained on 80 examples. It just tends to generalise poorly.
+    "1": No model is always best, because every learner wins only where its assumptions fit the data.
+    "3": Every model needs honest held-out data, whatever its type.
+- id: train-serve-skew
+  question: A model works well in a notebook but returns nonsense behind a web service. The service sends raw feature values, and the notebook standardised them before training. What is this kind of bug called?
+  options:
+  - Overfitting
+  - Underfitting
+  - Class imbalance
+  - Training-serving skew
+  answer: 3
+  explanation: The model sees different inputs when it serves than when it trained, because the two pipelines treat the data differently. The defence is to reuse the same preprocessing code in both, for example by saving the scaler and the model together as one pipeline, and to monitor the live inputs.
+  whyWrong:
+    "0": Overfitting is a gap between training and held-out performance on the same kind of data. Here the inputs themselves differ.
+    "1": Underfitting means the model is too simple, and this model was fine before deployment.
+    "2": Class imbalance is about unequal numbers of examples per class and does not explain a change in the input scale.

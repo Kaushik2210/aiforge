@@ -1,0 +1,20 @@
+id: ml-fundamentals-boss
+passMark: 0.8
+timeLimitSeconds: 1200
+quizItems:
+  - three-parts-of-a-learner
+  - predict-baseline-mse
+  - accuracy-paradox
+  - predict-f1
+  - spot-bug-scaling-leak
+  - spot-bug-tuning-on-test
+  - overfitting-symptom
+  - why-test-set-once
+  - metric-by-cost
+  - train-serve-skew
+challenges:
+  - classification-metrics
+  - knn-classify
+interleaveFrom:
+  - probability-and-statistics
+  - gradient-descent

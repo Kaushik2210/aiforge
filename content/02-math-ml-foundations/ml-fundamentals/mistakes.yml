@@ -1,0 +1,35 @@
+- mistake: "Evaluating on the training data and calling the result the model's performance."
+  why: "A flexible model can memorise its training set, so training accuracy is optimistic and tells you almost nothing about new data. Domingos calls testing on the training data the most common beginner mistake. Generalisation is the goal, and it needs data the model never saw."
+  detect: "Ask which data the reported number came from. If the answer is 'the data we trained on', it is not a performance estimate. Look for a large gap between the training and validation scores."
+
+- mistake: "Tuning hyperparameters, or picking the best model, on the test set."
+  why: "Every choice made by looking at the test score lets the test set shape the model, so the final number is biased upwards and you have no clean data left to check it. With many tries it becomes a form of multiple comparisons."
+  detect: "Count how many models or settings were compared using the test data. Use a validation set or cross-validation for selection and touch the test set once, at the end."
+
+- mistake: "Trusting accuracy on imbalanced data and skipping the baseline."
+  why: "If 99 percent of examples belong to one class, always predicting that class is 99 percent accurate and finds none of the rare cases. Accuracy hides the kind of errors the model makes."
+  detect: "Compute the majority-class (or predict-the-mean) baseline first, then check the confusion matrix, precision and recall for the rare class. A model must beat the baseline on a metric that fits the task."
+
+- mistake: "Fitting preprocessing (scaling, imputing, feature selection) on all the data before splitting."
+  why: "The statistics or the chosen features then depend on the test rows, which is data leakage. The scikit-learn pitfalls page shows feature selection done on all data giving about 0.76 accuracy on random labels where chance is about 0.5."
+  detect: "Check that every step with a fit is called on the training part only. Put preprocessing and model in one pipeline so cross-validation refits all of it in each fold."
+
+- mistake: "Shuffling time-ordered data, or splitting records of the same person across train and test."
+  why: "A random split lets the model train on the future or on the very same entity it is tested on, which makes the problem easier than real use and inflates the scores. Real predictions only have the past."
+  detect: "Ask what information would really be available at prediction time. Split by time (train on the past, test on the future) or by group so that one person or one entity appears on one side only."
+
+- mistake: "Reading a small test-set difference as a real improvement."
+  why: "With 100 test examples and 90 percent accuracy the standard error is about 3 points, so a 2-point gain is inside the noise. Different random splits or seeds can also move the score by that much."
+  detect: "Report the test-set size and an uncertainty, such as the standard deviation across folds or seeds. Treat gaps smaller than that spread as ties."
+
+- mistake: "Forgetting that distance-based models need features on comparable scales."
+  why: "k-nearest neighbours and k-means compare distances. A feature measured in thousands swamps one measured in fractions, so the small feature barely matters to the answer."
+  detect: "Look at the range of each feature. Standardise using statistics from the training data only, and compare the validation score with and without scaling."
+
+- mistake: "Preprocessing inputs differently when the model is served than when it was trained."
+  why: "This is training-serving skew. A model that was fitted on standardised features and then fed raw values returns nonsense, quietly and without an error. The scikit-learn pitfalls page shows a test MSE of about 62.8 with unscaled test data against about 0.90 with the same scaling applied."
+  detect: "Reuse the same code or one saved pipeline object for training and serving, log the features at serving time, and compare their distributions with the training data."
+
+- mistake: "Using a lucky random seed or a single run as proof."
+  why: "Splits, weight initialisation and random-start methods such as k-means change the result from run to run. One good seed can be luck, and you cannot reproduce it if you did not record it."
+  detect: "Log the seed, the library versions and the split. Repeat important experiments with several seeds and report the spread."

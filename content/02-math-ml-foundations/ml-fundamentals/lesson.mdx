@@ -1,0 +1,559 @@
+---
+id: ml-fundamentals
+title: Machine learning fundamentals
+realm: 2
+zone: Calculus for learning
+prerequisites: [gradient-descent, probability-and-statistics, linear-algebra]
+estimatedMinutes: 170
+verifiedOn: 2026-12-01
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "Machine learning means fitting a function to examples instead of writing its rules by hand. Every learner is built from the same three parts (Domingos): a representation (the family of functions it can express), an evaluation (the loss that scores a candidate) and an optimisation (how it searches, for neural networks usually gradient descent). Supervised learning has labels, unsupervised learning looks for structure without them, and reinforcement learning learns from rewards."
+  - "The training loop is: predict with the model, measure the loss, compute the gradient, update the weights, repeat. Linear regression uses the squared loss and has a closed form (the normal equations) as well as a gradient descent solution. Classification usually turns scores into probabilities (the sigmoid for two classes) and uses cross-entropy. k-nearest neighbours, decision trees and k-means are three simple models with very different assumptions."
+  - "The goal is generalisation: doing well on data the model has not seen. Training error alone is optimistic. Too simple a model underfits (high bias), too flexible a model overfits (high variance). You need three roles for your data: a training set to fit, a validation set to choose settings, and a test set that is used once, at the end, for the final number. Cross-validation (k-fold, stratified, or time-ordered) makes better use of small data."
+  - "Regularisation limits how much a model can bend. L2 (ridge) adds a penalty on the squared size of the weights, which shrinks them, and early stopping halts training before the model memorises the noise. Both trade a little training accuracy for better generalisation."
+  - "Measure with the right metric and always against a baseline. Accuracy misleads on imbalanced data: a model that always predicts the majority class can be 99 percent accurate and useless. Precision, recall, F1 and the confusion matrix show what kinds of mistakes are made, and a model that cannot beat 'predict the mean' or 'predict the majority class' has learned nothing. Data leakage (information from the test data leaking into training) makes every number look better than reality."
+coreComplexity:
+  - "Training a linear regression with the normal equations costs about n * d^2 to form the matrix plus about d^3 to solve it for n examples and d features (a standard rule of thumb, hedged). Gradient descent costs about n * d per step, so for big data and many features it is the method that scales, and for cross-entropy or neural networks there is no closed form at all."
+  - "k-nearest neighbours has almost no training cost (it stores the data) and pays at prediction time: a brute-force query compares the point with all n training points in d dimensions, about n * d work. Prediction gets slower as the training set grows, which is the opposite of most models."
+  - "k-fold cross-validation trains the model k times, so it costs about k times as much as one fit. Repeating it for many hyperparameter settings multiplies that again, which is why people use a modest k (5 or 10 are common) and cheaper searches."
+  - "A test set only measures accuracy as precisely as its size allows. With 100 test examples and 90 percent accuracy the standard error is about sqrt(0.9 * 0.1 / 100) = 0.03, so a '2 point improvement' is inside the noise. With 1,000 examples the standard error falls to about 0.009."
+  - "Every time you look at the test set and then change something, you spend a little of its honesty. Try 100 model variants and report the best test score and the number is biased upwards, in the same way as testing 20 metrics and reporting the one that looks significant."
+explainItBack:
+  prompt: "In 4 to 6 sentences, explain to a friend why a model with 100 percent accuracy on its training data can still be a bad model, and what you would do to find out how good it really is. Use the words training set, validation set, test set and baseline."
+  rubric:
+    - "Explains overfitting: a flexible model can memorise the training examples, including their noise, so training accuracy is optimistic and says little about new data (generalisation is the goal)."
+    - "Names the three roles of data: fit on the training set, choose settings on the validation set (or with cross-validation), and use the test set once at the end for the honest final number. Mentions that tuning on the test set contaminates it."
+    - "Says to compare with a baseline (predict the mean or the most common class) and to pick a metric that fits the problem, noting that accuracy can mislead on imbalanced data, so check precision and recall too."
+miniGame: none-yet
+bossId: ml-fundamentals-boss
+---
+
+# Machine learning fundamentals
+
+> **Realm 2, Mathematics & ML Foundations.** Guide: *Mira*, the lantern-bearer
+> of the Loss Mountains (an original AIForge character). You now carry three
+> tools: a compass (the gradient), a map grid (vectors and matrices) and a
+> lantern for the fog (probability). This quest is the first real expedition.
+
+The earlier quests in this realm gave you the parts.
+[Derivatives and gradients](/quests/derivatives-and-gradients/) showed how a
+slope tells you which way is downhill.
+[Gradient Descent](/quests/gradient-descent/) walked you down.
+[Linear algebra](/quests/linear-algebra/) packed many numbers into vectors and
+matrices, and [Probability and statistics](/quests/probability-and-statistics/)
+taught you what noise, Bayes rule and cross-entropy mean. Here we put them in
+one machine, the *learning loop*, and spend most of our time on the part that
+beginners skip: **measuring honestly whether it worked.**
+
+<Callout type="note" title="Honest about the browser">
+The code editor on this site runs plain Python in your browser (Pyodide). NumPy
+and scikit-learn are not loaded in this site's runner, so the two challenges use
+the standard library only. Any scikit-learn or NumPy snippet in this lesson is a
+read-only sample marked *NOT RUNNABLE HERE*. Try those on your own computer.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**Learning from data means fitting a function to examples.** Imagine you want a
+program that guesses the price of a flat from its size. You could write rules by
+hand. Or you could collect 1,000 flats with their prices and let a computer find
+a formula that matches them. The formula is the *model*. Finding it is
+*training*. Using it on a new flat is *prediction*. That is all of machine
+learning at the top level.
+
+**Features and labels.** The facts you feed in (size, rooms, distance to the
+station) are the *features*, written `x`. The thing you want to predict (the
+price) is the *label* or *target*, written `y`. One row is one *example*.
+
+**Three kinds of learning, at a glance.**
+
+| kind | what you have | example |
+|---|---|---|
+| supervised | examples with labels | emails marked spam or not spam |
+| unsupervised | examples with no labels | group customers by buying habits (clustering) |
+| reinforcement | an agent that acts and gets rewards | a game bot that learns from winning and losing |
+
+This quest is mostly supervised learning, because most of the later realms are.
+Within it, *regression* predicts a number (the price) and *classification*
+predicts a category (spam or not).
+
+**The learning loop.** Four steps, repeated: *predict*, *score* the prediction
+with a loss, *adjust* the model to lower the loss, repeat. You already know the
+adjust step, it is gradient descent. Mira calls it walking down the Loss
+Mountains in the fog, one step at a time.
+
+**The big danger is memorising.** Suppose a student gets the answer sheet to last
+year's exam and memorises it. They score 100 percent on that exam. That tells you
+nothing about this year's. A model can do exactly the same with its training
+data. So the one rule of machine learning is: **test on data the model has never
+seen.** Everything in the second half of this quest is a way of keeping that rule
+honest.
+
+**And a model must beat a dumb guess.** If 99 percent of emails are normal, a
+filter that says "normal" every time is 99 percent right. Before you celebrate a
+number, ask: what would the laziest possible model score?
+
+<Callout type="warn" title="Where the picture breaks">
+"Fitting a function to examples" hides a big assumption: that tomorrow's data
+looks like yesterday's. A model trained on last year's customers meets this
+year's customers, and they can differ. Also, a model finds patterns in the data
+you gave it, including accidental ones (all the sick patients were photographed
+with one machine). It cannot tell a cause from a coincidence on its own.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### Representation, evaluation, optimisation
+
+Domingos, in a well-known paper on machine learning folk wisdom, says every
+learning algorithm is a combination of three things. A **representation** (what
+family of functions can it express: a line, a tree, a neural network), an
+**evaluation** (the score that tells good candidates from bad ones: the loss) and
+an **optimisation** (how it searches for the best candidate). Keep this frame and
+the zoo of algorithms stops being scary. Linear regression is a *line* scored by
+*squared error* and found by *a formula or gradient descent*. A neural network is
+a *flexible function* scored by *cross-entropy* and found by *gradient descent*.
+
+### The training loop
+
+```python
+# pseudo-code, the shape of nearly all training
+w = initial_guess()
+for step in range(n_steps):
+    predictions = model(x, w)          # 1. predict
+    loss = loss_fn(predictions, y)     # 2. score
+    grad = gradient_of(loss, w)        # 3. which way is downhill?
+    w = w - lr * grad                  # 4. take a step (gradient descent)
+```
+
+The loss in step 2 is a number you can differentiate. For a number you predict
+(regression) the usual loss is the **squared error**. For a category you predict
+(classification) it is the **cross-entropy** from the probability quest, the
+negative log of the probability the model gave to the right class.
+
+### Linear regression, two ways
+
+The model is a weighted sum: `prediction = w * x + b` for one feature, or
+`prediction = x . w + b` with a dot product when there are many features (the
+linear algebra quest). The **mean squared error (MSE)** is the average of
+`(prediction - y)^2`. Squaring makes every miss positive and punishes big misses
+more than small ones. (The d2l book also warns that this means one corrupted
+label can distort the fit.)
+
+A tiny example you can check by hand. Four points: `(1, 2), (2, 3), (3, 5), (4, 4)`.
+
+- **The closed form.** For one feature the best line has slope
+  `w = (sum of (x - mean_x) * (y - mean_y)) / (sum of (x - mean_x)^2)`. The means
+  are 2.5 and 3.5, the top sum is 4 and the bottom sum is 5, so `w = 0.8`, and
+  `b = 3.5 - 0.8 * 2.5 = 1.5`. For many features the same idea is the **normal
+  equations**, `(X^T X) w = X^T y`, solved with a linear solver rather than by
+  explicitly inverting a matrix (the d2l book says a least-squares solver is
+  preferred to inverting). (All arithmetic here is mine, checked with exact
+  fractions.)
+- **The fit.** The line predicts `2.3, 3.1, 3.9, 4.7`. The errors squared add up
+  to `1.8`, so the MSE is `0.45`.
+- **A baseline to beat.** Always predicting the mean (3.5) has squared errors that
+  add up to `5.0`, an MSE of `1.25`. The line explains `1 - 1.8 / 5 = 0.64` of the
+  variation (this ratio is called R squared). A model that cannot beat "predict
+  the mean" has learned nothing.
+- **Gradient descent on the same problem.** Start at `w = 0, b = 0`. The gradient
+  of the MSE with respect to `w` is `(2/n) * sum((prediction - y) * x)`, which is
+  `-19.5` at the start, and with respect to `b` it is `-7`. With a learning rate of
+  0.01 one step moves to `w = 0.195, b = 0.07`. Many steps like this converge to
+  `0.8` and `1.5`, the same answer as the formula. Because the MSE of a linear
+  model is a smooth bowl with one bottom (it is convex), gradient descent cannot
+  get stuck on this problem.
+
+**Which to use?** The closed form is exact and quick for small problems. The d2l
+book names why it is not the general answer: solving the normal equations scales
+badly for millions of examples or parameters, and with a different loss (such as
+cross-entropy) or with stacked nonlinear layers there is no closed form at all.
+That is why deep learning uses gradient descent (usually on small random batches
+of data, "minibatch SGD").
+
+### Logistic regression and the sigmoid, at a glance
+
+For two classes you want a probability between 0 and 1, but a weighted sum can be
+any number. The **sigmoid** squashes any number into that range:
+`sigmoid(z) = 1 / (1 + e^(-z))`. It gives `0.5` at `z = 0`, about `0.881` at
+`z = 2` and about `0.119` at `z = -2` (my own arithmetic). **Logistic regression**
+is a linear score `z = x . w + b` passed through the sigmoid, trained with
+cross-entropy. Despite its name it is a classification model (scikit-learn's user
+guide says exactly this). If the model gives 0.881 to the true class the loss is
+`-ln(0.881) = 0.127`, and if it gave 0.119 the loss would be `2.127`. Wrong and
+sure of itself is punished hard.
+
+### k-nearest neighbours (you will build it)
+
+The simplest classifier stores all the training examples. To classify a new point,
+find the `k` training points closest to it (usually by Euclidean distance) and let
+them vote. There is no training step at all (scikit-learn calls it
+"non-generalizing", instance-based learning). The knob is `k`:
+
+- `k = 1` copies the nearest point, noise and all. One mislabelled point creates a
+  little island of wrong answers around it. Low bias, high variance.
+- A bigger `k` smooths over noise but blurs real boundaries. The scikit-learn page
+  says a larger `k` reduces the effect of noise but makes the class boundaries less
+  distinct.
+
+You will see both in the L3 challenge: on a small toy set `k = 1` follows a noisy
+point and `k = 3` ignores it, and leave-one-out accuracy goes from 0.7 to 0.9.
+kNN also depends entirely on the *scale* of the features. If one feature is
+measured in thousands and another in fractions, the big one decides every
+distance, so features are usually rescaled first (hedged: the scikit-learn page I
+read does not discuss this, it is general practice).
+
+### Decision trees and k-means, at a glance
+
+**A decision tree** asks a chain of yes/no questions about the features ("is size
+over 60?"), and each leaf gives a prediction. It picks each question greedily,
+choosing the split that makes the groups most pure (Domingos' simple example uses
+information gain). The scikit-learn guide lists the trade-offs: trees are easy to
+read and need little data preparation, but they overfit easily (so you limit the
+depth or the leaf size), they are unstable (a small change in the data can give a
+very different tree), and their predictions are piecewise constant so they
+extrapolate poorly. That is why trees are often combined into ensembles.
+
+**k-means** is unsupervised. It splits the points into `k` clusters, each
+described by its mean. It repeats two steps: assign each point to the nearest
+centre, then move each centre to the mean of its points (Lloyd's algorithm). The
+scikit-learn page says it minimises the within-cluster sum of squares, always
+converges but maybe to a *local* minimum, so it is run several times from
+different starts, and you have to choose `k` yourself.
+
+### Generalisation: underfitting, overfitting, bias and variance
+
+**Training error** is the average loss on the data you fit. **Generalisation
+error** is the expected loss on new data. You can only minimise the first and you
+care about the second. The d2l book's polynomial experiment shows the story: a
+straight line **underfits** (both errors high and close together), a degree-19
+polynomial through 20 points **overfits** (training error near zero, test error
+terrible), and something in between is right.
+
+Another way to say it, the **bias-variance trade-off**. For squared error, the
+expected error splits into
+*bias* (the model is consistently wrong because it is too simple), *variance* (the
+model changes a lot when the training data changes, because it chases noise) and
+*irreducible noise*. Domingos has a dart-board picture: bias means always missing
+in the same direction, variance means scattering all over the board. More data
+shrinks variance but does not fix bias.
+
+| symptom | training error | validation error | what to try |
+|---|---|---|---|
+| underfitting (high bias) | high | high, close to training | richer model, better features, train longer |
+| overfitting (high variance) | very low | much higher | more data, simpler model, regularise |
+
+### Train, validation and test
+
+Split your data into three roles:
+
+1. **Training set**: used to fit the parameters.
+2. **Validation set**: used to compare settings (hyperparameters: `k`, tree depth,
+   learning rate, regularisation strength) and to decide when to stop.
+3. **Test set**: used **once**, at the very end, for the number you report.
+
+Why once? Each time you pick the model that does best on the test set, the test
+set has helped you choose, and its score stops being an honest estimate. Domingos
+says contamination by test data creeps in when you use it to tune parameters and
+do a lot of tuning, and that you should set the test data aside from the start.
+The scikit-learn guide says the same: tune on a validation set (or by
+cross-validation), keep the test set for the final evaluation.
+
+### Cross-validation
+
+When data is scarce, holding out a big validation set wastes examples.
+**k-fold cross-validation** splits the training data into `k` folds. Train on
+`k - 1` of them, validate on the remaining one, rotate through all `k` choices
+and average the scores. Common choices are `k = 5` or `10`. After you pick the
+best setting you retrain on all the training data. Three variants to know:
+
+- **Stratified k-fold** keeps the class proportions the same in every fold. The
+  scikit-learn guide shows why: with 45 examples of class 0 and 5 of class 1, a
+  plain split can give a test fold with no class-1 examples at all.
+- **Time-ordered splits.** For data with a time order, train on the past and
+  test on the future, never the reverse. scikit-learn's `TimeSeriesSplit` on 6
+  samples with 3 splits gives train `[0 1 2]` test `[3]`, then train
+  `[0 1 2 3]` test `[4]`, then train `[0 1 2 3 4]` test `[5]`. Shuffling
+  time-dependent data would let the model peek at the future and inflate the
+  scores.
+- **Leave-one-out** is the extreme `k = n`: each point is predicted from all the
+  others. You will compute it for kNN in the challenge.
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.neighbors import KNeighborsClassifier
+
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=0)
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+scores = cross_val_score(KNeighborsClassifier(n_neighbors=3), X_train, y_train, cv=cv)
+print(scores.mean(), scores.std())   # choose settings with this...
+# ...and touch X_test, y_test only once, at the end.
+```
+
+### Regularisation: L2 and early stopping
+
+Overfitting often shows up as huge weights that bend the model to fit every
+wiggle. **L2 regularisation** (ridge regression for linear models) adds a penalty
+`lambda * (sum of squared weights)` to the loss. The scikit-learn guide says the
+larger the penalty, the more the coefficients shrink and the more stable they
+become when features are nearly collinear. A one-feature example without an
+intercept: for data `x = 1, 2, 3` and `y = 2, 4, 6` the best weight is
+`sum(x*y) / (sum(x*x) + lambda) = 28 / (14 + lambda)`, which is `2` at `lambda = 0`
+and `1` at `lambda = 14`. The penalty pulls the weight toward zero, trading a
+little training fit for a calmer model.
+
+**Early stopping** is regularisation by timing: watch the validation loss while
+training and stop when it stops improving, because after that the model is
+memorising noise. The weight decay used in deep learning is closely related to L2
+(the details are in the optimisers quest in Realm 4).
+
+### Metrics: what "good" means
+
+Classification gives four kinds of outcome for a chosen positive class, which fit
+in a **confusion matrix**:
+
+| | predicted positive | predicted negative |
+|---|---|---|
+| actually positive | true positive (TP) | false negative (FN) |
+| actually negative | false positive (FP) | true negative (TN) |
+
+From these four counts:
+
+```
+accuracy  = (TP + TN) / total
+precision = TP / (TP + FP)      of the cases I flagged, how many were real?
+recall    = TP / (TP + FN)      of the real cases, how many did I catch?
+F1        = 2 * TP / (2 * TP + FP + FN)   the harmonic mean of precision and recall
+```
+
+**Why accuracy misleads.** Take 1,000 transactions of which 10 are fraud.
+
+| model | TP | FP | FN | TN | accuracy | precision | recall | F1 |
+|---|---|---|---|---|---|---|---|---|
+| A: never flags anything | 0 | 0 | 10 | 990 | 0.990 | undefined (0.0 in the challenge) | 0.0 | 0.0 |
+| B: flags 20 | 8 | 12 | 2 | 978 | 0.986 | 0.4 | 0.8 | 0.533 |
+
+(My own arithmetic.) Model A has the *higher* accuracy and catches no fraud at
+all. Model B is the useful one. This is the accuracy paradox, and it is the base
+rate effect from the probability quest in a new coat. In the L3 challenge you
+will hit the same thing with 95 percent accuracy and zero recall. When a
+denominator is zero, as for the precision of model A, scikit-learn's default
+(`zero_division="warn"`) also returns 0.0 and raises a warning, and you can ask for
+another value.
+
+**F1** is the harmonic mean of precision and recall: it is dragged towards the
+smaller of the two, so you cannot hide a terrible recall behind a perfect
+precision. For more than two classes, **macro-F1** computes F1 for each class in
+turn and takes the plain average, so a rare class counts as much as a common one
+(scikit-learn describes macro as the unweighted mean of per-class scores).
+
+**ROC-AUC, at a glance.** Many models output a score, and you pick a threshold to
+turn it into yes/no. The ROC curve plots the true positive rate against the false
+positive rate as the threshold moves, and the **AUC** is the area under it. One
+useful reading: AUC is the probability that a random positive example gets a
+higher score than a random negative one. With positives scored `0.9, 0.6` and
+negatives scored `0.7, 0.3, 0.2`, five of the six pairs are ordered correctly, so
+AUC = 5/6 (my own count). AUC measures ranking, and ignores which threshold you
+will really use. On highly imbalanced data a precision-recall view is often more
+informative (hedged, a rule of thumb).
+
+### Baselines and data leakage
+
+**Always compute a baseline first**: predict the mean (regression) or the
+majority class (classification). It takes one line, it is the bar your model must
+clear, and it tells you how hard the problem is. Google's *Rules of Machine
+Learning* says to keep the first model simple and let it serve as the baseline for
+fancier ones.
+
+**Data leakage** means information from outside the training data (usually from
+the validation or test data) sneaks into training, so your scores look better than
+reality. The classic accidents: scaling or selecting features using the whole
+dataset before splitting, or having the same person's records on both sides of a
+split. The scikit-learn pitfalls page shows an extreme case: with 200 examples,
+10,000 random features and random labels, selecting features on all the data first
+gave accuracy around 0.76 where chance is about 0.5, while doing it correctly
+gave about 0.5. The rule: *split first, then learn everything (scalers,
+selections, encoders) from the training part only,* usually by putting the steps in
+a pipeline. The planned Realm 3 quest *Data leakage and splits* covers this in
+depth, so here we only name it.
+
+### No free lunch, and why simple often wins
+
+Domingos' "data alone is not enough" lesson is a version of **no free lunch**: no
+learner beats random guessing over *all possible* problems, so every learner wins
+by making assumptions about the problem (smoothness, similar inputs give similar
+outputs, a linear trend). The right assumptions depend on your data. On small
+datasets a simple model with strong assumptions, for example a line or a shallow
+tree, has low variance and often beats a flexible one that has too little data to
+pin its many knobs down. Domingos also says that, in practice, more data often
+beats a cleverer algorithm, and that feature engineering is often the most
+important factor. Do not reach for the big model first.
+
+---
+
+## L3. Build it
+
+Two challenges, both pure Python with no libraries. They run in the browser editor
+(Pyodide); you can also run `python tests.py <file>` locally with the
+`SUBMISSION` variable set, as in the other quests.
+
+1. **`classification-metrics`**. Write `confusion_counts(y_true, y_pred, positive=1)`
+   returning `(tp, fp, fn, tn)`, then `accuracy`, `precision`, `recall` and `f1`,
+   then `macro_f1(y_true, y_pred)`. Precision, recall and F1 return `0.0`, not an
+   error, when their denominator is zero. `macro_f1` averages the F1 of every
+   label that appears in either list, so a label that is only ever *predicted*
+   scores 0 and drags the average down. Bad input (not a list or tuple, different
+   lengths, empty) raises `ValueError`. The tests include a 95-percent-accurate
+   model with zero recall, perfect and all-wrong predictions, a three-class example
+   with exact fractions, and F1 as a harmonic mean rather than an average.
+2. **`knn-classify`**. Write `knn_predict(train_x, train_y, query, k=3)` and
+   `knn_predict_many`. Use the Euclidean distance; take the `k` nearest points,
+   where equal distances go to the lower training index; predict the majority
+   label. A vote tie is broken first by the smaller sum of distances for the
+   label, then by the label that sorts first. A `k` above the training size uses
+   every point, and a bad `k`, empty training set or wrong number of coordinates
+   raises `ValueError`. The tests check that `k = 1` follows a noisy point and
+   `k = 3` smooths it out, leave-one-out accuracy, each kind of tie, and a
+   300-point case.
+
+When you finish, notice what you built: an *evaluation* (metrics) and a
+*representation* (nearest neighbours). The only thing missing from the three-part
+recipe is the optimiser, and kNN does not need one.
+
+---
+
+## L4. Production reality
+
+### The metric follows the cost of mistakes
+
+Metrics are not neutral. Ask what each kind of error costs. Using the fraud
+example, say a missed fraud costs 100 and a false alarm costs 1 (illustrative
+numbers). Model A costs `10 * 100 = 1000`. Model B costs `12 * 1 + 2 * 100 = 212`.
+Costs, not accuracy, pick the winner. A cancer screen wants high recall (do not
+miss a case) and accepts false alarms that a second test will clear. A spam
+filter that hides a job offer is worse than letting one spam through, so it wants
+high precision on the "spam" class. State the metric *before* you train.
+
+### Threshold tuning
+
+A model that outputs a probability becomes a yes/no decision only when you choose
+a threshold. The default 0.5 is arbitrary. Lower it and you catch more positives
+(recall up) and raise false alarms (precision down); raise it and the reverse
+happens. Pick the threshold on **validation** data, by the cost of the errors, and
+then freeze it before the test set. Calibration (the probability quest) matters
+here, because a threshold only means something if the probabilities do.
+
+### Class imbalance
+
+When the rare class is the one that matters, do not trust accuracy. Check the
+confusion matrix and per-class recall, use a stratified split so each fold has
+some rare examples, and consider macro-F1 or a cost-weighted metric. You can also
+re-weight the loss or resample, but evaluate on data with the real class mix, or
+the numbers will not match production. (The scikit-learn guide, for example,
+recommends balancing the data before fitting a decision tree, as trees can be
+biased towards dominant classes.)
+
+### Dataset shift and drift
+
+The test set is a sample of the past. Production is the future. The d2l book
+names three kinds of **distribution shift**: *covariate shift* (the inputs change
+but the rule linking inputs to labels stays: a model trained on photos meets
+cartoons), *label shift* (the class proportions change: more flu cases in winter)
+and *concept shift* (the meaning of the label changes over time or place). The
+same section warns about feedback loops, where the model's predictions change the
+data that it later trains on. In production you watch for this: log the inputs and
+predictions, compare their distributions with the training data over time, track
+the live metric when labels arrive, and alert on a drop. Retraining on fresh data
+is the common cure. (Specific tools are out of scope here and are covered later in
+the course.)
+
+### Train/serve skew
+
+Google's *Rules of Machine Learning* defines **training-serving skew** as a gap
+between how the model performs in training and how it performs when serving. It
+names causes such as the training and serving pipelines handling data differently,
+data changing between training and serving, and feedback loops. A classic bug: you
+standardise a feature in the training notebook, and the web service forgets to,
+so the model gets inputs on a different scale and quietly returns nonsense. The
+scikit-learn pitfalls page shows the same bug in miniature: a model fitted on
+scaled data had a test mean squared error of about 62.8 when the test data was
+left unscaled and about 0.90 once the same transformation was applied. Defences:
+reuse the same code for training and serving (Rule 32 in the guide), log the
+features used at serving time (Rule 29), put preprocessing and model in one
+pipeline object, and measure skew (Rule 37).
+
+### Reproducibility
+
+Record the seed, the library versions, the data version and the exact split with
+every experiment. Pseudo-random choices (data shuffling, weight initialisation,
+random-start algorithms such as k-means) change results. The scikit-learn pitfalls
+page explains how a `random_state` integer makes repeated calls identical, how
+passing a `RandomState` instance (or `None`) makes each call different, and
+suggests an integer for CV splitters so that two models are compared on the same
+folds. A good habit: run important experiments with several seeds and report the
+spread, not one lucky number. The probability quest has more on seeds.
+
+---
+
+## L5. Frontier
+
+The classical story (bias-variance, a U-shaped test error) is the core of the
+field, but modern practice has extended it.
+
+**Double descent (hedged).** Belkin, Hsu, Ma and Mandal (arXiv 1812.11118) argue
+that when you grow a model past the point where it fits the training data exactly,
+test error can fall *again*, giving a "double descent" curve that extends the
+classic U shape. Read the paper before quoting details; the abstract only says
+this pattern appears across many models and datasets and that classical analysis
+has limits. It does *not* mean that overfitting is gone, or that you can skip a
+validation set.
+
+**Scaling laws (hedged).** Kaplan et al. (arXiv 2001.08361) report that language
+model loss improves smoothly and predictably with model size, dataset size and
+compute across a wide range, and that bigger models are more sample-efficient.
+Hoffmann et al. (arXiv 2203.15556, "Chinchilla") trained over 400 models and
+concluded that many large models were trained on too little data for their size,
+and that parameters and training tokens should grow together. Two lessons for a
+student: these are *empirical* fits for particular model families and ranges, not
+laws of nature; and they changed how labs spend compute. TODO-VERIFY the exact
+exponents and the current consensus before using any number from them.
+
+**From task-specific models to foundation models.** The classic recipe in this
+quest trains one model per task from scratch. Bommasani et al. (arXiv 2108.07258)
+use the term *foundation model* for a model trained on broad data at scale that
+can be adapted to many downstream tasks, and discuss risks such as homogenisation
+(a flaw in the base model is inherited by everything built on it) and our limited
+understanding of how they behave. For you, the habits of this quest still apply:
+you still need honest held-out data, baselines and a metric that fits the task.
+Now the held-out data must also be data the huge pretraining set did not contain,
+which is hard to check (TODO-VERIFY the extent of test-set contamination in
+published benchmarks before making any claim).
+
+**Why evaluating generative models is hard (hedged).** There is no single correct
+answer to "write a summary" or "draw a cat". Automatic scores that compare with a
+reference text miss many good answers, human judgement is slow, expensive and
+inconsistent, and using another model as the judge adds its own biases. Benchmarks
+can leak into training data, and a model can score well on a benchmark and still
+fail your real use case. The practical answer is the same discipline as here, at
+larger scale: your own held-out examples, a metric chosen for your cost of errors,
+a baseline, and spot checks by humans. The evaluation quests in later realms go
+deeper.
+
+Open questions to carry forward: why very large models generalise at all, how to
+measure what a model "knows" without test contamination, and how to monitor
+quality when labels never arrive.
+
+---
+
+## Game
+
+No mini-game yet for this quest. Try the two existing games for the optimiser side
+of the loop: [Gradient Hiker](/games/gradient-hiker/) and
+[Loss Mountains](/games/loss-mountains/).
