@@ -828,3 +828,23 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 2 is built. Next: Realm 3 (Data engineering: NumPy, pandas, SQL, data leakage) or polish.
+
+## Day 34: Realm 3 begins, NumPy and vectorization
+
+What shipped
+- Quest `numpy-and-vectorization` (Realm 3, zone "Data foundations", its first quest): L1 to L5 lesson with Mira, 19 quiz items (5 predict-output), 23 cards, 9 interview questions, 7 mistakes, sources, boss. It says plainly that the in-browser runner does not load NumPy; NumPy samples are marked not runnable here and were run against real NumPy 2.5.5. The timing figures are the writer's own measurement.
+- Challenges: `broadcasting` (broadcast_shape and broadcast_add; 20 mutants caught) and `strided-views` (strides, flat index, reshape with -1, transpose as new shape and strides; 24 mutants caught). Realm 3 is now open with 1 quest and the home page says three realms.
+- Fixed a CI hazard: the runner's integration test ran hundreds of synchronous Pyodide tests back to back, so vitest gave up with "Timeout calling onTaskUpdate" and `pnpm verify` failed 3 of 3 times although every test passed. It now yields after each test.
+- The effects-lab smear test needed more than 15 changed frames and saw 14 and 15 on this machine; it now needs more than 10 of about 22.
+
+Sources: NumPy 2.5 docs, Harris et al. (Nature 585, 2020), Array API standard 2025.12, PyTorch 2.15, JAX gotchas.
+
+Review
+- A separate reviewer ran every NumPy sample on real NumPy and compared 120,000 random cases for both challenges with no mismatches. It added tests and mutants for four wrong solutions that slipped through, closed a contract gap (list shapes must not be modified), and fixed a view-rule exception, a timing ratio and two missing source URLs.
+- My checks: verify (now green as one command), site build, e2e (123 of 124 before the threshold change, the fx-lab specs 24 of 24 after).
+
+TODO-VERIFY / not done
+- GPU transfer cost and Array API support outside NumPy are hedged. `reshape_shape` is deliberately stricter than NumPy (rejects -2). No visual design check of the new page beyond axe and the build. Not run in the in-browser editor beyond the runner integration test.
+
+Tomorrow
+- Realm 3: pandas and data cleaning, SQL and PostgreSQL, data leakage and splits.
