@@ -1,0 +1,20 @@
+id: numpy-and-vectorization-boss
+passMark: 0.8
+timeLimitSeconds: 1200
+quizItems:
+  - array-vs-list
+  - slice-is-view
+  - fancy-is-copy
+  - spot-bug-alias
+  - broadcast-result-shape
+  - spot-bug-silent-broadcast
+  - axis-meaning
+  - predict-strides
+  - predict-uint8-wrap
+  - spot-bug-inplace-running-total
+challenges:
+  - broadcasting
+  - strided-views
+interleaveFrom:
+  - linear-algebra
+  - python-basics

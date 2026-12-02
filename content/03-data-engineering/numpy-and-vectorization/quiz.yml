@@ -1,0 +1,287 @@
+- id: list-times-two
+  kind: predict-output
+  question: What does this print? Remember this is a plain Python list, not an array.
+  code: |
+    nums = [1, 2, 3]
+    print(nums * 2)
+  options:
+  - '[1, 2, 3, 1, 2, 3]'
+  - '[2, 4, 6]'
+  - '[1, 1, 2, 2, 3, 3]'
+  - TypeError
+  answer: 0
+  explanation: Multiplying a list by an integer repeats the list. A NumPy array would multiply each element and give 2, 4, 6, which is why the two behave so differently.
+  whyWrong:
+    "1": That is what a NumPy array does. A Python list is repeated, not multiplied element by element.
+    "2": Repetition appends the whole list again. It does not duplicate each item in place.
+    "3": List times int is allowed and means repetition.
+- id: array-vs-list
+  question: Which statement about a NumPy array, compared with a Python list, is correct?
+  options:
+  - An array can grow in place as cheaply as a list append
+  - An array has one dtype, a fixed size and a compact block of data that compiled code can loop over
+  - An array holds a different type in every position
+  - An array is always faster, even for three values and a Python loop over its items
+  answer: 1
+  explanation: One element type and a fixed size let the library store raw values together and run loops in compiled code. Changing the size creates a new array.
+  whyWrong:
+    "0": The size is fixed at creation. Making it bigger builds a new array and copies the data.
+    "2": All elements share one dtype. An object array is a special case that gives up the benefits.
+    "3": The gain comes from whole-array operations on large data. Looping over an array item by item in Python is not faster.
+- id: nbytes-float32
+  question: How much data does a float32 array of shape (1000, 500) hold, in bytes?
+  options:
+  - "500000"
+  - "4000000"
+  - "2000000"
+  - "1500"
+  answer: 2
+  explanation: There are 1000 * 500 = 500,000 elements and each float32 takes 4 bytes, so nbytes is 2,000,000. The same shape as float64 would take 4,000,000.
+  whyWrong:
+    "0": 500,000 is the number of elements, not the number of bytes.
+    "1": 4,000,000 would be the size with 8-byte float64 values.
+    "3": 1500 adds the two dimensions instead of multiplying them.
+- id: slice-is-view
+  question: x = np.arange(6), then part = x[1:4], then part[0] = 100. What is x[1] now?
+  options:
+  - "1"
+  - "4"
+  - "0"
+  - "100"
+  answer: 3
+  explanation: A slice is basic indexing, which gives a view on the same memory, so writing into part writes into x. Use x[1:4].copy() for an independent array.
+  whyWrong:
+    "0": That would be true for a Python list slice, which is a copy. A NumPy slice is a view.
+    "1": Nothing writes the value 4 into position 1.
+    "2": Position 0 of x is unchanged and holds 0, but x[1] is where part starts.
+- id: fancy-is-copy
+  question: x = np.arange(6), then picked = x[[1, 2, 3]], then picked[0] = 100. What happens to x?
+  options:
+  - x is unchanged, because indexing with a list of positions returns a copy
+  - x[1] becomes 100
+  - An error is raised because picked is read-only
+  - x is truncated to three elements
+  answer: 0
+  explanation: Indexing with a list of positions or a boolean mask is advanced indexing and always returns a copy. Assigning through the index directly, as in x[[1]] = 100, does change x.
+  whyWrong:
+    "1": That happens with a slice, which is a view. A list of positions gives a copy.
+    "2": The copy is an ordinary writable array.
+    "3": Indexing never changes the size of the original.
+- id: spot-bug-alias
+  kind: spot-bug
+  question: This function should return centred data and leave the caller's array alone. What is wrong?
+  code: |
+    def centred(data):
+        out = data
+        out -= out.mean()
+        return out
+  options:
+  - mean() cannot be called on a float array
+  - out is the same array as data, so the in-place subtraction changes the caller's array
+  - The subtraction should be division
+  - The function must convert data to a list first
+  answer: 1
+  explanation: Assignment does not copy. out and data name one array, and -= works in place. Write out = data - data.mean(), which builds a new array.
+  whyWrong:
+    "0": Calling mean() on a float array is fine.
+    "2": Centring means subtracting the mean.
+    "3": Converting to a list would lose the array operations and is not needed.
+- id: broadcast-result-shape
+  question: What is the result shape when arrays of shapes (8, 1, 6, 1) and (7, 1, 5) are added?
+  options:
+  - (8, 7, 6)
+  - (15, 2, 11, 1)
+  - (8, 7, 6, 5)
+  - It is an error
+  answer: 2
+  explanation: Align from the right. The pairs are 1 and 5, 6 and 1, 1 and 7, then 8 with a missing dimension. Each pair has a 1 or is equal, so the result is (8, 7, 6, 5).
+  whyWrong:
+    "0": The result has as many dimensions as the longer shape, which is four.
+    "1": Broadcasting never adds sizes together.
+    "3": Every pair contains a 1 or a missing dimension, so the shapes are compatible.
+- id: broadcast-error
+  question: Which pair of shapes cannot be broadcast together?
+  options:
+  - (4, 3) and (3,)
+  - (5, 1) and (4,)
+  - (2, 3) and ()
+  - (4, 3) and (4,)
+  answer: 3
+  explanation: Aligned from the right, the last sizes are 3 and 4. They are different and neither is 1, so it is an error. Reshape the second array to (4, 1) if you meant one value per row.
+  whyWrong:
+    "0": The last sizes match, so a row of 3 is applied to every row.
+    "1": 1 and 4 are compatible and the result is (5, 4).
+    "2": A scalar has shape () and works with any shape.
+- id: predict-align-right
+  kind: predict-output
+  question: This is the broadcasting rule for two shapes, in plain Python. What does it print?
+  code: |
+    a, b = (3, 1), (4,)
+    n = max(len(a), len(b))
+    pa = (1,) * (n - len(a)) + a
+    pb = (1,) * (n - len(b)) + b
+    print(tuple(max(x, y) for x, y in zip(pa, pb)))
+  options:
+  - (3, 4)
+  - (4, 1)
+  - (7, 1)
+  - (4, 3)
+  answer: 0
+  explanation: The shorter shape is padded on the left to (1, 4). Position by position the larger of the compatible sizes is 3 and 4. Taking max is only right when the shapes are already known to be compatible and no size is 0.
+  whyWrong:
+    "1": That would pad on the right. Missing dimensions are added on the left.
+    "2": Sizes are never added.
+    "3": The order follows the positions, so the 3 from the first shape comes first.
+- id: spot-bug-silent-broadcast
+  kind: spot-bug
+  question: pred has shape (100,) and target has shape (100, 1). This loss runs without error but is wrong. Why?
+  code: |
+    loss = ((pred - target) ** 2).mean()
+  options:
+  - The square should come after the mean
+  - The two shapes broadcast to (100, 100), so every prediction is compared with every target
+  - mean() needs an axis argument
+  - NumPy cannot subtract a 2-D array from a 1-D array
+  answer: 1
+  explanation: Aligned from the right, (100,) is treated as (1, 100), and with (100, 1) the result is (100, 100). Make the shapes match, for example with target.ravel(), and assert it.
+  whyWrong:
+    "0": The mean of squared errors squares first, which the code does.
+    "2": mean() without an axis averages all elements, which is intended for a loss.
+    "3": It can, through broadcasting, and that is the problem.
+- id: axis-meaning
+  question: m has shape (2, 3). What is the shape of m.sum(axis=0)?
+  options:
+  - (2,)
+  - (2, 3)
+  - (3,)
+  - ()
+  answer: 2
+  explanation: The axis you name disappears. Summing over axis 0 collapses the 2 rows and leaves one value per column.
+  whyWrong:
+    "0": That is the shape for axis=1, one value per row.
+    "1": A sum over an axis removes that axis, unless keepdims=True keeps it with size 1.
+    "3": A single number is what you get with no axis at all.
+- id: reshape-minus-one
+  question: a has 24 elements. What shape does a.reshape(2, -1, 3) give?
+  options:
+  - (2, 8, 3)
+  - (2, 12, 3)
+  - An error, because -1 is not a size
+  - (2, 4, 3)
+  answer: 3
+  explanation: One -1 may be used and NumPy solves for it. 24 divided by 2 * 3 is 4.
+  whyWrong:
+    "0": 2 * 8 * 3 is 48, twice the number of elements.
+    "1": 2 * 12 * 3 is 72, far more than 24.
+    "2": A single -1 means work this size out for me.
+- id: predict-strides
+  kind: predict-output
+  question: This computes row-major strides in elements. What does it print?
+  code: |
+    shape = (2, 3, 4)
+    step, strides = 1, []
+    for n in reversed(shape):
+        strides.append(step)
+        step *= n
+    print(tuple(reversed(strides)))
+  options:
+  - (12, 4, 1)
+  - (1, 2, 6)
+  - (24, 12, 4)
+  - (4, 3, 2)
+  answer: 0
+  explanation: The last axis moves 1 element, the middle one skips 4 elements and the first skips 3 * 4 = 12. NumPy reports the same thing multiplied by the item size in bytes.
+  whyWrong:
+    "1": Those are column-major strides, where the first index changes fastest.
+    "2": Each stride is the product of the sizes to the right of it, not including itself.
+    "3": That is the shape reversed.
+- id: predict-flat-index
+  kind: predict-output
+  question: A (2, 5) array of int32 values has strides (20, 4) in bytes. What does this print?
+  code: |
+    strides = (20, 4)
+    index = (1, 3)
+    print(sum(i * s for i, s in zip(index, strides)))
+  options:
+  - "23"
+  - "32"
+  - "64"
+  - "8"
+  answer: 1
+  explanation: One step down is 20 bytes and three steps right are 12 bytes, so the element starts at byte 32. That is element number 8, since each takes 4 bytes.
+  whyWrong:
+    "0": 23 is 20 + 3, which forgets to multiply the column index by its stride.
+    "2": 64 comes from swapping the strides, 1 * 4 + 3 * 20.
+    "3": 8 is the element number, but the code works in bytes.
+- id: predict-uint8-wrap
+  kind: predict-output
+  question: uint8 arithmetic wraps modulo 256. This plain Python line shows the rule. What does it print?
+  code: |
+    print((200 + 100) % 256)
+  options:
+  - "300"
+  - "255"
+  - "44"
+  - "0"
+  answer: 2
+  explanation: 300 minus 256 is 44, which is what adding uint8 arrays holding 200 and 100 gave when I ran it. No error is raised.
+  whyWrong:
+    "0": Python integers do not overflow, but the modulo asks for the uint8 result.
+    "1": Clipping to 255 is what you might want, but wrap-around is what happens.
+    "3": 0 would need a total that is an exact multiple of 256.
+- id: float32-precision
+  question: In float32, what is 16777216 + 1?
+  options:
+  - "16777217"
+  - An OverflowError
+  - Infinity
+  - 16777216, because float32 cannot represent that next integer
+  answer: 3
+  explanation: float32 has about seven decimal digits of precision. Above 2 to the power 24 not every integer can be stored, so adding 1 is lost silently.
+  whyWrong:
+    "0": float64 would give this, but float32 rounds it back.
+    "1": The value is far below the float32 maximum. This is rounding, not overflow.
+    "2": Infinity needs a value beyond the float32 range.
+- id: seeded-generator
+  question: What is the recommended way to get repeatable random numbers in new NumPy code?
+  options:
+  - Create rng = np.random.default_rng(seed) and pass rng to the code that needs it
+  - Call np.random.seed() once at import time and use the global functions everywhere
+  - Use the time of day as the seed
+  - Never use a seed, because randomness cannot be repeated
+  answer: 0
+  explanation: default_rng returns a Generator with its own state, so runs with the same seed, calls and setup give the same stream, without hidden global state.
+  whyWrong:
+    "1": That relies on legacy global state that any other code can disturb.
+    "2": A changing seed makes every run different.
+    "3": Pseudo-random generators are repeatable from a seed on the same setup.
+- id: nan-mean
+  question: n = np.array([1.0, np.nan, 3.0]). What does n.mean() return?
+  options:
+  - "2.0"
+  - nan
+  - "1.333"
+  - An error
+  answer: 1
+  explanation: NaN spreads through arithmetic. np.nanmean ignores NaN values and gives 2.0, but you should first check how many values are missing.
+  whyWrong:
+    "0": That is the result of np.nanmean, which skips NaN.
+    "2": This would treat NaN as zero, which NumPy does not do.
+    "3": NaN arithmetic is not an error.
+- id: spot-bug-inplace-running-total
+  kind: spot-bug
+  question: This should turn z into its running total, but gives [0, 1, 3, 5, 7] for arange(5). Why?
+  code: |
+    z = np.arange(5)
+    z[1:] += z[:-1]
+  options:
+  - arange(5) starts at 1
+  - Slices of an array cannot be added
+  - NumPy computes the addition as if the inputs did not change during it, so each element adds only the old neighbour
+  - The += operator copies z first and discards the result
+  answer: 2
+  explanation: When ufunc inputs and output overlap, NumPy gives the same result as with no overlap. A running total needs each step to see the new value, so use np.cumsum.
+  whyWrong:
+    "0": arange(5) is 0, 1, 2, 3, 4.
+    "1": They can, since both have length 4.
+    "3": The result is stored in z, as the changed values show.

@@ -1,0 +1,537 @@
+---
+id: numpy-and-vectorization
+title: NumPy and vectorization
+realm: 3
+zone: Data foundations
+prerequisites: [python-basics, linear-algebra]
+estimatedMinutes: 160
+verifiedOn: 2026-12-02
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "A NumPy array (ndarray) is one block of memory plus a description of how to read it: shape (the size along each dimension), ndim (how many dimensions), dtype (the one type every element has) and strides (how far to step in memory for each dimension). Its size is fixed when it is made, and changing the size makes a new array."
+  - "Vectorization means writing one operation on a whole array instead of a Python loop over its items. The loop still happens, but in compiled code, without making a Python object and checking its type at every step."
+  - "Basic indexing (integers and slices) gives a view that shares memory with the original. Advanced indexing (a list of positions or a boolean mask) gives a copy. Writing through a view changes the original, which is useful and is also a very common bug."
+  - "Broadcasting lets arrays with different shapes work together. Line the shapes up from the right. Each pair of sizes must be equal, or one of them must be 1, and a missing dimension counts as 1. It makes no copies of the inputs, but the result can be much larger than either of them."
+  - "dtypes are fixed width. Small integer types wrap around silently inside arrays, and float32 keeps only about seven decimal digits. Choose a dtype on purpose, and use the Generator from numpy.random.default_rng with a seed when you need random numbers you can repeat."
+coreComplexity:
+  - "An element-wise operation or a reduction on n elements is O(n) whether you loop in Python or let NumPy do it. Vectorization changes the constant factor, often by a lot, and not the growth rate."
+  - "Memory is elements times bytes per element (the nbytes attribute). 1 million float64 values take 8 MB, float32 half of that. An expression such as a * b + c also builds temporary arrays of the full size."
+  - "A view costs O(1) extra memory because only shape and strides change. A copy costs O(n). reshape returns a view when it can and a copy when it must, so the cost depends on the memory layout."
+  - "Broadcasting two vectors of lengths n and m against each other gives n * m results. Two vectors of 100,000 float64 values would ask for 80 GB, so always know the result shape before you run the operation."
+  - "Speed depends on memory order. A row-major array is fastest to walk with the last index changing fastest, because neighbouring values sit next to each other. A transposed view reads the same block with large steps."
+explainItBack:
+  prompt: "In 4 to 6 sentences, explain to a friend who knows Python lists why NumPy is faster for large numeric work, and describe one way that views or broadcasting can silently give a wrong result. Use the words dtype, shape and view."
+  rubric:
+    - "Says that an array holds one dtype in a block of memory, so the loop can run in compiled code, while a list holds references to separate Python objects that the interpreter handles one at a time."
+    - "Uses shape correctly and describes one silent failure: writing through a view changes the original, or a (n,) array combined with an (n, 1) array broadcasts to (n, n) with no error."
+    - "Gives a way to catch it: check shapes (assert or print them), call copy() when an independent array is needed, or test with small inputs whose answer is known."
+miniGame: none-yet
+bossId: numpy-and-vectorization-boss
+---
+
+# NumPy and vectorization
+
+> **Realm 3, Data Engineering.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "In the mountains you moved one step at a time," Mira says.
+> "Down in the data valley there are a million values. We move them together."
+
+This is the first quest of Realm 3. [Linear algebra](/quests/linear-algebra/)
+gave you vectors and matrices as lists of rows.
+[Python basics](/quests/python-basics/) gave you loops and lists. Now you meet
+the container that nearly all Python data and machine learning tools are built
+around.
+
+<Callout type="note" title="Honest about the browser">
+**This site's code runner does not load NumPy.** The NumPy code in this lesson is
+a read-only sample marked *NOT RUNNABLE HERE*. The outputs shown in comments
+were checked with NumPy 2.5.5 on my own computer. Both challenges are plain
+Python: you build the rules NumPy follows. Install NumPy locally
+(`pip install numpy`) to try the samples yourself.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**A list is a row of labelled boxes. An array is a tray of identical slots.**
+
+A Python list can hold anything: a number, a string, another list. To do that it
+keeps references to separate objects. To double every number, Python has to
+fetch each object, find out what it is, multiply, and make a new object.
+
+A NumPy array makes a stricter deal. Every element has the **same type**, and
+each takes the same number of bytes. The values sit in one block of memory, and
+the size is fixed when the array is created. Because nothing has to be checked
+item by item, a compiled loop can run straight through the block.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+nums = [1, 2, 3]
+arr = np.array([1, 2, 3])
+print(nums * 2)   # [1, 2, 3, 1, 2, 3]   a list repeats itself
+print(arr * 2)    # [2 4 6]              an array does arithmetic
+```
+
+**Vectorization** means saying what you want done to the whole array. You write
+`arr * 2`, not a loop. The loop still happens, just not in Python.
+
+**Broadcasting** is the next idea. You can add one number to a whole array, or
+one row to every row of a table, and NumPy stretches the smaller thing for you.
+
+<Callout type="warn" title="Where the picture breaks">
+"Arrays are faster" is true for large numeric work done with whole-array
+operations. It is not true if you loop over an array item by item in Python,
+and it hardly matters for ten values. Arrays also cannot grow cheaply: adding
+an element means building a new array.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### Shape, ndim and dtype
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+a = np.array([[1, 2, 3], [4, 5, 6]])
+print(a.shape)     # (2, 3)       2 rows, 3 columns
+print(a.ndim)      # 2            number of dimensions (axes)
+print(a.size)      # 6            number of elements
+print(a.dtype)     # int64        on my machine; check yours
+print(a.itemsize)  # 8            bytes per element
+print(a.nbytes)    # 48           size * itemsize
+```
+
+The default integer type can differ between systems, so print `dtype` instead of
+assuming it. If you mix integers and floats, NumPy picks one type for all of
+them: `np.array([1, 2.5, 3])` is a float array. And assigning a float into an
+integer array cuts it:
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+x = np.array([1, 2, 3])
+x[0] = 9.9
+print(x)   # [9 2 3]
+```
+
+### Vectorization, measured
+
+NumPy's "What is NumPy?" page explains that vectorized code has no explicit loop
+in your Python: the looping happens in pre-compiled C.
+
+I timed one case. Multiplying two sequences of 1,000,000 integers element by
+element, best of 7 runs, took about **85 to 130 ms** with a list comprehension
+and about **3 to 5.5 ms** with NumPy arrays, so tens of times faster.
+This is my own measurement (Python 3.13.7, NumPy 2.5.5, one Windows laptop).
+Your numbers will differ.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import timeit
+import numpy as np
+
+n = 1_000_000
+a, b = list(range(n)), list(range(n))
+x = np.arange(n)
+y = x.copy()
+print(min(timeit.repeat(lambda: [p * q for p, q in zip(a, b)], number=1, repeat=7)))
+print(min(timeit.repeat(lambda: x * y, number=1, repeat=7)))
+```
+
+Functions that work element by element, such as `np.add`, `np.exp` and
+`np.sqrt`, are called **ufuncs** (universal functions). They support
+broadcasting and type conversion.
+
+### Indexing and slicing: views
+
+A **view** is a new array object that looks at the same memory. The NumPy
+documentation says basic indexing (integers and slices) makes views. One
+exception to keep in mind: giving an integer for every dimension, as in `x[1]`
+here, hands you a single value, not a view.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+x = np.arange(6)
+part = x[1:4]
+part[0] = 100
+print(x)                 # [  0 100   2   3   4   5]
+print(part.base is x)    # True
+```
+
+This is different from Python lists, where a slice is a new list.
+
+### Fancy and boolean indexing: copies
+
+Indexing with a list of positions (often called fancy indexing) or with a boolean
+mask is **advanced indexing**, and it always returns a copy.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+x = np.arange(6)
+picked = x[[1, 2, 3]]
+picked[0] = 100
+print(x)       # [0 1 2 3 4 5]     unchanged
+
+big = x[x > 2]
+big[0] = 100
+print(x)       # [0 1 2 3 4 5]     unchanged
+
+x[x > 2] = 0   # but assigning THROUGH a mask changes x
+print(x)       # [0 1 2 0 0 0]
+```
+
+When you need an independent array, say so: `x[1:4].copy()`.
+
+### The aliasing bug
+
+Two names can point at one array, and `+=` changes it in place.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+r = np.arange(4)
+s = r          # not a copy
+s += 1         # in place
+print(r)       # [1 2 3 4]
+
+r = np.arange(4)
+s = r
+s = s + 1      # builds a new array and rebinds the name s
+print(r, s)    # [0 1 2 3] [1 2 3 4]
+```
+
+A function that does `data -= data.mean()` changes the caller's array. That is
+sometimes what you want. Usually it is a surprise.
+
+### Broadcasting
+
+The rule, from the NumPy broadcasting page:
+
+1. Compare shapes starting at the **rightmost** dimension and moving left.
+2. Two sizes are compatible if they are **equal**, or one of them is **1**.
+3. Missing dimensions on the left count as 1.
+4. Each result size is the one that is not 1.
+
+```
+(4, 3) and (3,)            gives (4, 3)
+(8, 1, 6, 1) and (7, 1, 5) gives (8, 7, 6, 5)
+(4, 3) and (4,)            error: 3 and 4 do not match
+```
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+table = np.array([[0, 0, 0], [10, 10, 10]])
+print(table + np.array([1, 2, 3]))   # [[ 1  2  3]
+                                     #  [11 12 13]]
+column = np.arange(3)[:, np.newaxis]
+print(column.shape)                  # (3, 1)
+```
+
+The inputs are not really copied while they are stretched. The result is real,
+though, and it takes real memory.
+
+### The silent broadcast: (n,) against (n, 1)
+
+This is the bug to remember.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+pred = np.array([1.0, 2.0, 3.0])                    # shape (3,)
+target = np.array([1.0, 2.0, 3.0]).reshape(3, 1)    # shape (3, 1)
+
+diff = pred - target
+print(diff.shape)                              # (3, 3), not (3,)
+print(np.mean(diff ** 2))                      # 1.3333333333333333
+print(np.mean((pred - target.ravel()) ** 2))   # 0.0
+```
+
+The predictions are perfect, yet the first "loss" is not zero. No error, no
+warning. Check shapes with `assert pred.shape == target.shape`.
+
+<Step prompt="What is the result shape of (5, 1) combined with (4,)? And of (5,) with (4,)?">
+`(5, 1)` and `(4,)`: align right, `1` with `4` gives 4, then `5` with a missing
+dimension gives 5, so `(5, 4)`. `(5,)` and `(4,)` do not broadcast, because 5
+and 4 are different and neither is 1.
+</Step>
+
+### Aggregations and axis
+
+`sum`, `mean`, `max` and friends can reduce the whole array or one axis. The
+axis you name is the one that **disappears**.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+m = np.array([[1, 2, 3], [4, 5, 6]])
+print(m.sum())          # 21
+print(m.sum(axis=0))    # [5 7 9]     one value per column
+print(m.sum(axis=1))    # [ 6 15]     one value per row
+print(m.sum(axis=1, keepdims=True).shape)   # (2, 1)
+```
+
+`keepdims=True` keeps the reduced axis with size 1, so the result still
+broadcasts against the original. That is how you normalise each row safely:
+`m / m.sum(axis=1, keepdims=True)`.
+
+### Reshape, transpose and strides
+
+An array is a flat block of memory plus a shape and **strides**: the number of
+bytes to step to move one place along each axis. For a row-major `(2, 3)` array
+of 8-byte values the strides are `(24, 8)`: 8 bytes to the next column, 24 to the
+next row. The byte position of `a[i, j]` is `i * 24 + j * 8`.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+a = np.arange(6)
+b = a.reshape(2, 3)
+print(b.base is a, b.strides)           # True (24, 8)   on an int64 system
+print(b.T.shape, b.T.strides)           # (3, 2) (8, 24)
+print(np.shares_memory(a, b.T))         # True: transpose moved no data
+c = b.T.reshape(6)
+print(np.shares_memory(a, c))           # False: this reshape had to copy
+```
+
+**Transpose** only swaps the shape and the strides. **Reshape** keeps the order
+of elements and changes how they are grouped. You may use `-1` for one size and
+NumPy works it out: `a.reshape(-1, 2)` has shape `(3, 2)`. The documentation
+says `reshape` returns a view when possible and otherwise a copy, so do not rely
+on either without checking.
+
+Transposing a 1-D array changes nothing. To get a column, add an axis:
+`v[:, np.newaxis]`.
+
+### dtypes: overflow and precision
+
+NumPy numbers have a fixed width. Python's own `int` can grow without limit;
+NumPy integers cannot.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+print(np.array([127], dtype=np.int8) + np.array([1], dtype=np.int8))        # [-128]
+print(np.array([200], dtype=np.uint8) + np.array([100], dtype=np.uint8))    # [44]
+print(np.array([300]).astype(np.int8))                                      # [44]
+```
+
+No error is raised for the array arithmetic or for that `astype`. Image pixels
+are often `uint8`, so adding brightness can wrap a white pixel round to a dark
+one. Convert to a wider type first, then clip.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+print(np.float32(16777216) + np.float32(1))   # 1.6777216e+07   the 1 is lost
+print(np.finfo(np.float32).eps)               # 1.1920929e-07
+
+x = np.full(10_000_000, 0.1, dtype=np.float32)
+print(x.cumsum()[-1])             # 1.087937e+06    a running float32 total drifts
+print(x.sum())                    # 1.0000001e+06   sum() adds more carefully here
+print(x.sum(dtype=np.float64))    # 1000000.0149011612
+```
+
+The `numpy.sum` page explains that NumPy often uses partial pairwise summation,
+which loses less precision, but not for every axis. The last line is not exactly
+1,000,000 because 0.1 stored as float32 is slightly above 0.1.
+
+### Random numbers: use a Generator
+
+The current interface is a **Generator**, created with `default_rng`. Its
+default bit generator is PCG64.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+rng = np.random.default_rng(42)
+print(rng.integers(0, 10, size=5))                      # [0 7 6 4 4]
+print(np.random.default_rng(42).integers(0, 10, size=5))  # same again
+```
+
+The same seed and the same calls give the same numbers on the same setup. Read
+the limits: NumPy's compatibility policy ties this to the same build, environment
+and machine, and the Generator documentation says the stream may change between
+versions as algorithms improve. Pass the `rng` object into your functions instead
+of relying on hidden global state.
+
+---
+
+## L3. Build it
+
+Two challenges, both pure Python. You write the bookkeeping NumPy does for you.
+
+1. **`broadcasting`**. Write `broadcast_shape(*shapes)` and
+   `broadcast_add(a, b)` for numbers and nested lists. Shapes are aligned from
+   the right, size-0 dimensions follow the same rule as any other size that is
+   not 1, ragged lists raise `ValueError`, and an incompatible pair raises
+   `ValueError` that names the shapes. Inputs are never modified.
+2. **`strided-views`**. Write `c_strides`, `flat_index`, `reshape_shape` (with at
+   most one `-1`) and `transpose_view`, which reorders shape and strides without
+   touching any data. One difference from NumPy is deliberate: only `-1` may be
+   negative in `reshape_shape`.
+
+When you finish, you will have built the part of an array library that makes
+"no copy" possible.
+
+---
+
+## L4. Production reality
+
+### Budget the memory
+
+Estimate before you run. `size * itemsize` is `nbytes`. A `(10000, 1000)` table
+is 10 million values: 80 MB as float64 and 40 MB as float32. Intermediate
+results count too. `(a - b) ** 2` builds an array for `a - b` and may build
+another for the square. The broadcasting page warns that broadcasting can create
+very large intermediate arrays, and that a Python loop over the outer dimension,
+with array operations inside, can then be the better choice. Processing data in
+chunks follows the same idea.
+
+### Avoid Python loops over elements
+
+If you see `for i in range(len(a))` doing arithmetic on arrays, look for a
+whole-array form: arithmetic, comparisons, `np.where`, a reduction with `axis`,
+or `@` for matrix multiplication. `np.vectorize` has a promising name, but its
+documentation says it is provided mainly for convenience, not speed, and is
+essentially a `for` loop.
+
+### In-place operations and their pitfalls
+
+`a += b`, or `np.add(a, b, out=a)`, reuses memory. Three traps:
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+# 1. The dtype cannot change in place.
+counts = np.arange(3)
+try:
+    counts += 0.5
+except TypeError as e:
+    print("refused:", type(e).__name__)   # refused: UFuncTypeError
+
+# 2. Overlapping slices do not behave like a Python loop.
+z = np.arange(5)
+z[1:] += z[:-1]
+print(z)          # [0 1 3 5 7]   not the running total [0 1 3 6 10]
+
+# 3. Repeated positions count once.
+c = np.zeros(3, dtype=int)
+c[[0, 0, 1]] += 1
+print(c)          # [1 1 0]
+d = np.zeros(3, dtype=int)
+np.add.at(d, [0, 0, 1], 1)
+print(d)          # [2 1 0]
+```
+
+The ufunc documentation says that when inputs and outputs overlap, the result is
+defined to be the same as without overlap, using temporary copies if needed.
+That is why trap 2 does not carry the total forward. Use `np.cumsum` for a
+running total.
+
+And remember aliasing: an in-place change is visible through every view.
+
+### Numerical stability
+
+Mathematically equal formulas can behave differently. Softmax is the standard
+example:
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+x = np.array([1000.0, 1001.0])
+print(np.exp(x) / np.exp(x).sum())   # [nan nan]  (with overflow warnings)
+y = x - x.max()
+print(np.exp(y) / np.exp(y).sum())   # [0.26894142 0.73105858]
+```
+
+Subtracting the maximum does not change the answer in exact maths, and it keeps
+`exp` in range. Compare floats with `np.isclose`, not `==`.
+
+### NaN handling
+
+`NaN` means "not a number" and often stands for missing data. It spreads, and it
+is not equal to anything, including itself.
+
+```python
+# NOT RUNNABLE HERE: NumPy is not loaded in this site's browser runner.
+import numpy as np
+
+n = np.array([1.0, np.nan, 3.0])
+print(n.mean())             # nan
+print(np.nanmean(n))        # 2.0     ignores NaN
+print(np.nan == np.nan)     # False
+print(n[~np.isnan(n)])      # [1. 3.]
+```
+
+`nanmean` hides the problem as well as skipping it. Count the missing values
+first (`np.isnan(n).sum()`) and decide on purpose what to do. The next quest on
+pandas goes further.
+
+### Profile before optimising
+
+Do not guess which line is slow. Time it with `timeit`, or profile a whole script
+with `python -m cProfile`. Fix the biggest cost first, check that the answer is
+still the same, and stop when it is fast enough. A clever one-line broadcast that
+nobody can read is not a win.
+
+---
+
+## L5. Frontier
+
+This section is a map, not a manual. Check the current documentation of each
+library before you depend on a detail.
+
+**The same ideas in tensor libraries.** PyTorch's documentation says many of its
+operations support NumPy's broadcasting semantics, and its tensor views page
+describes views that share data with a base tensor, including `transpose`, which
+can leave a tensor non-contiguous. Your shape and stride skills carry over.
+
+**Not identical.** JAX arrays are immutable. Its documentation shows
+`x.at[idx].set(y)`, which returns an updated array, in place of `x[idx] = y`.
+Default types also differ between libraries, so read before you port code.
+
+**Beyond one CPU.** Harris and others (2020) describe NumPy as arrays in memory
+on the CPU that cannot directly use hardware such as GPUs, and say that deep
+learning frameworks created their own arrays that run on CPUs and GPUs. On a GPU,
+moving data between devices has its own cost (a general rule, TODO-VERIFY for
+your hardware).
+
+**The Array API standard.** The libraries' APIs are similar but not the same,
+which makes portable code hard. The Python array API standard describes a common
+set of ways to create and use arrays. NumPy's documentation says its main
+namespace (from 2.3.0) is compatible with the 2024.12 version of the standard.
+Support in other libraries varies: TODO-VERIFY before you rely on it.
+
+Open questions to carry forward: how far can one API cover eager, compiled and
+distributed arrays? When is it better to let a compiler fuse operations than to
+manage temporary arrays by hand?
+
+---
+
+## Game
+
+No mini-game yet for this quest. For a warm-up on the maths underneath, try
+[Linear algebra](/quests/linear-algebra/) again and predict every result shape
+before you run it.

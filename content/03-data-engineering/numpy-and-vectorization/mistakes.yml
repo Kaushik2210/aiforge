@@ -1,0 +1,27 @@
+- mistake: "Writing to a slice and being surprised that the original array changed."
+  why: "Basic indexing returns a view that shares memory with the original, unlike a list slice. The write goes straight into the original buffer."
+  detect: "Check np.shares_memory or the base attribute. If the original must stay unchanged, call copy() on the slice, and test that the input is the same after the function runs."
+
+- mistake: "Using an in-place operator on an argument or an alias."
+  why: "Assignment does not copy an array, and += or -= change the shared data, so the caller sees the change."
+  detect: "Search functions for in-place operators on parameters. Compare the input with a saved copy in a test."
+
+- mistake: "Combining a (n,) array with a (n, 1) array and getting an (n, n) result."
+  why: "Broadcasting aligns shapes from the right and stretches both, so no error is raised and the summary number looks plausible."
+  detect: "Print or assert shapes before reductions. Test with a case whose answer is known, such as perfect predictions giving a loss of 0."
+
+- mistake: "Looping over array elements in Python."
+  why: "Each access creates a Python object, so the work runs at interpreter speed and can be slower than a list loop."
+  detect: "Look for for-loops over range(len(a)) with arithmetic inside. Profile first, then replace the hot ones with whole-array operations."
+
+- mistake: "Ignoring the dtype, then losing data to overflow, truncation or rounding."
+  why: "Small integer types wrap silently, assigning floats into integer arrays cuts the fraction, and float32 keeps about seven digits."
+  detect: "Print dtype after loading data. Compare minimum and maximum with np.iinfo or np.finfo, and check large totals against a float64 computation."
+
+- mistake: "Letting NaN values flow into results, or hiding them without looking."
+  why: "NaN spreads through sums and means, and nan-skipping functions can hide that a large share of the data is missing."
+  detect: "Count np.isnan on inputs and record the count. Treat a NaN output as a signal to trace the source."
+
+- mistake: "Broadcasting two long vectors against each other and running out of memory."
+  why: "The result has n * m elements even though each input is small, and temporaries multiply the cost."
+  detect: "Compute the result shape and its size times itemsize before running. Process in chunks if it is too big."

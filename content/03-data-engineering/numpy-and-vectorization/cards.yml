@@ -1,0 +1,23 @@
+- { id: c-ndarray, front: "What is a NumPy array made of?", back: "One block of memory holding values of a single dtype, plus metadata that says how to read it: shape, strides and dtype. Its size is fixed when created." }
+- { id: c-list-vs-array, front: "List versus array when you write x * 2?", back: "A list is repeated: [1, 2, 3, 1, 2, 3]. An array multiplies each element: [2 4 6]." }
+- { id: c-shape-ndim-dtype, front: "shape, ndim and dtype?", back: "shape is the size along each dimension, ndim is the number of dimensions, dtype is the one type every element has." }
+- { id: c-vectorization, front: "What is vectorization?", back: "One operation on a whole array instead of a Python loop over items. The loop runs in compiled code. It changes the constant factor, not the O(n) growth." }
+- { id: c-ufunc, front: "What is a ufunc?", back: "A universal function: an element-by-element operation such as np.add or np.exp that supports broadcasting and type conversion." }
+- { id: c-view, front: "Which indexing gives a view?", back: "Basic indexing with integers and slices. A view shares memory, so writing through it changes the original." }
+- { id: c-copy, front: "Which indexing gives a copy?", back: "Advanced indexing: a list or array of positions, or a boolean mask. Assigning THROUGH such an index still changes the original." }
+- { id: c-copy-method, front: "How do you get an independent slice?", back: "Call copy(), as in x[1:4].copy()." }
+- { id: c-aliasing, front: "s = r then s += 1: what happens to r?", back: "r changes too. Assignment does not copy, and += works in place. s = s + 1 would build a new array." }
+- { id: c-broadcast-rule, front: "The broadcasting rule?", back: "Align shapes from the right. Each pair of sizes must be equal or one of them 1. Missing dimensions count as 1. The result takes the size that is not 1." }
+- { id: c-silent-broadcast, front: "What does (n,) minus (n, 1) produce?", back: "Shape (n, n), with no error. A classic wrong-loss bug. Assert that shapes match." }
+- { id: c-axis, front: "What does axis mean in m.sum(axis=0)?", back: "The named axis disappears. For shape (2, 3), axis=0 gives 3 column totals and axis=1 gives 2 row totals." }
+- { id: c-keepdims, front: "Why use keepdims=True?", back: "The reduced axis stays with size 1, so the result broadcasts against the original, for example when dividing each row by its sum." }
+- { id: c-strides, front: "What are strides?", back: "The bytes to step to move one place along each axis. A row-major (2, 3) array of 8-byte values has strides (24, 8)." }
+- { id: c-transpose, front: "Does transpose copy data?", back: "No. It returns a view with the shape and strides reordered. A 1-D array is unchanged by transposing." }
+- { id: c-reshape, front: "View or copy from reshape?", back: "A view when possible, otherwise a copy. One size may be -1 and is worked out for you." }
+- { id: c-overflow, front: "200 + 100 in uint8 arrays?", back: "44, silently: the result wraps modulo 256. Widen the type first if you need the true value." }
+- { id: c-float32, front: "How precise is float32?", back: "About seven decimal digits, machine epsilon about 1.19e-7. 16777216 + 1 stays 16777216." }
+- { id: c-memory, front: "How do you estimate an array's memory?", back: "size * itemsize, also given by nbytes. 1 million float64 values are 8 MB. Temporaries add more." }
+- { id: c-generator, front: "How do you make repeatable random numbers?", back: "rng = np.random.default_rng(seed), then call methods on rng. Repeatability holds for the same calls on the same setup, not across all versions." }
+- { id: c-nan, front: "How does NaN behave?", back: "It spreads through arithmetic and is not equal to itself. Use np.isnan to find it and np.nanmean to skip it, after counting how many there are." }
+- { id: c-overlap, front: "Why is z[1:] += z[:-1] not a running total?", back: "NumPy computes it as if there were no memory overlap, so each element adds the old neighbour. Use np.cumsum." }
+- { id: c-add-at, front: "c[[0, 0, 1]] += 1 on zeros?", back: "[1 1 0]: the repeated position counts once. np.add.at(c, [0, 0, 1], 1) gives [2 1 0]." }

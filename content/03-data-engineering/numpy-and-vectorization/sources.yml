@@ -1,0 +1,139 @@
+- title: "Array programming with NumPy (Harris et al., Nature 585, 357 to 362, 2020)"
+  url: "https://www.nature.com/articles/s41586-020-2649-2"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The array data structure (memory plus dtype, shape and strides), strides example (24, 8), views from slices versus copies from masks and index arrays, vectorization, broadcasting without copying, the CPU-only in-memory model, GPU array libraries and NumPy's protocols."
+
+- title: "NumPy docs: What is NumPy?"
+  url: "https://numpy.org/doc/stable/user/whatisnumpy.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Fixed size, one data type, vectorization as looping in pre-compiled C, and broadcasting. Read on the 2.5 manual."
+
+- title: "NumPy docs: NumPy the absolute basics for beginners"
+  url: "https://numpy.org/doc/stable/user/absolute_beginners.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Homogeneous arrays, shape and ndim, slicing as views, and the copy method."
+
+- title: "NumPy docs: Broadcasting"
+  url: "https://numpy.org/doc/stable/user/basics.broadcasting.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The trailing-dimension rule, example shapes including (8, 1, 6, 1) with (7, 1, 5), and the warning about very large intermediate arrays."
+
+- title: "NumPy docs: Copies and views"
+  url: "https://numpy.org/doc/stable/user/basics.copies.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Basic indexing creates views, advanced indexing creates copies, reshape views when possible, and the base attribute."
+
+- title: "NumPy docs: Indexing on ndarrays"
+  url: "https://numpy.org/doc/stable/user/basics.indexing.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Basic slicing, integer array and boolean array indexing, and np.newaxis."
+
+- title: "NumPy docs: Data types"
+  url: "https://numpy.org/doc/stable/user/basics.types.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Fixed-width types, casting overflow (300 to int8 gives 44), overflow errors, iinfo and finfo, float comparison."
+
+- title: "NumPy docs: Universal functions (ufunc)"
+  url: "https://numpy.org/doc/stable/reference/ufuncs.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Element-by-element operations, the out argument, and the rule for overlapping input and output memory."
+
+- title: "NumPy docs: numpy.sum"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.sum.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The axis and keepdims arguments, silent integer overflow and pairwise summation for floats."
+
+- title: "NumPy docs: numpy.reshape"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.reshape.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The single -1 dimension and that the result is a view when possible, otherwise a copy."
+
+- title: "NumPy docs: numpy.transpose"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.transpose.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The axes argument and view behaviour."
+
+- title: "NumPy docs: ndarray.strides"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.ndarray.strides.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Byte strides and the offset formula."
+
+- title: "NumPy docs: Random Generator"
+  url: "https://numpy.org/doc/stable/reference/random/generator.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "default_rng, PCG64 as the default bit generator, and no version compatibility guarantee for the Generator stream."
+
+- title: "NumPy docs: random compatibility policy"
+  url: "https://numpy.org/doc/stable/reference/random/compatibility.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The conditions under which the same seed gives the same stream."
+
+- title: "NumPy docs: numpy.vectorize"
+  url: "https://numpy.org/doc/stable/reference/generated/numpy.vectorize.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The note that it exists for convenience rather than performance."
+
+- title: "NumPy docs: Array API standard compatibility"
+  url: "https://numpy.org/doc/stable/reference/array_api.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "The NumPy 2.3.0 main namespace is compatible with the 2024.12 version of the standard."
+
+- title: "Python array API standard: Purpose and scope"
+  url: "https://data-apis.org/array-api/latest/purpose_and_scope.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Why the standard exists. Read on version 2025.12 of the documentation."
+
+- title: "PyTorch docs: Tensor Views"
+  url: "https://docs.pytorch.org/docs/stable/tensor_view.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Views share data with the base tensor, and transpose can give a non-contiguous view. Read on the 2.15 documentation."
+
+- title: "PyTorch docs: Broadcasting semantics"
+  url: "https://docs.pytorch.org/docs/stable/notes/broadcasting.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "Many operations support NumPy broadcasting semantics."
+
+- title: "JAX docs: Common gotchas"
+  url: "https://docs.jax.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-02
+  readFor: "JAX arrays are immutable, and x.at[idx].set(y) returns an updated array."

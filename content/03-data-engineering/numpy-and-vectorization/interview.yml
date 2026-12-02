@@ -1,0 +1,35 @@
+- question: "Why is NumPy usually much faster than a Python loop for numeric work?"
+  modelAnswer: "A NumPy array stores values of one dtype in a block of memory, and a whole-array operation runs its loop in compiled code. A Python loop over a list has to fetch an object, check its type, do the operation and create a result object for every item. The big-O is the same, O(n), but the constant factor is much smaller. For tiny inputs or item-by-item loops over an array the advantage disappears."
+  followUps: ["When would vectorizing make things worse?", "How would you measure the difference fairly?"]
+
+- question: "What is the difference between a view and a copy, and how do you tell which you have?"
+  modelAnswer: "A view is a new array object with its own shape and strides that reads the same data buffer, so changes show through in both directions. A copy has its own buffer. Basic indexing, transpose and many reshapes give views, while indexing with integer lists or boolean masks gives copies. To check, look at the base attribute or use np.shares_memory, and call copy() when you need independence."
+  followUps: ["Why can a small view keep a very large array alive?", "Can reshape return a copy?"]
+
+- question: "State the broadcasting rule and work out the result of shapes (8, 1, 6, 1) and (7, 1, 5)."
+  modelAnswer: "Line the shapes up from the rightmost dimension. Two sizes are compatible if they are equal or one is 1, and missing dimensions on the left count as 1. Each result size is the one that is not 1. Here the pairs are (1,5), (6,1), (1,7) and (8,1), giving (8, 7, 6, 5). The inputs are not physically copied, but the result is allocated in full."
+  followUps: ["What happens with (4, 3) and (4,)?", "How would you add one value per row to a (4, 3) array?"]
+
+- question: "A regression loss is not going down. The predictions have shape (n,) and the targets (n, 1). What is going on?"
+  modelAnswer: "Subtracting them broadcasts to an (n, n) matrix, so each prediction is compared with every target. The mean of those squared differences is a valid number, so nothing fails, but the gradient pushes every prediction toward the mean target. I would print or assert the shapes before the loss and make them match with ravel or reshape."
+  followUps: ["How could a unit test catch this?", "Why does NumPy not raise an error?"]
+
+- question: "What are strides, and how can transpose be free?"
+  modelAnswer: "Strides give the number of bytes to step in memory to move one place along each axis. The position of an element is the sum of each index times its stride. Transpose only needs to reorder the shape and the strides, so it returns a view without touching the data. The cost appears later: walking a transposed array may jump around memory, and a following reshape may need to copy."
+  followUps: ["What are the strides of a (2, 3, 4) int32 array in row-major order?", "Why does memory order affect speed?"]
+
+- question: "How do integer overflow and float32 precision bite in practice?"
+  modelAnswer: "NumPy types have fixed width. Array arithmetic on small integers wraps around without an error, so uint8 values 200 plus 100 give 44, which can corrupt image or count data. float32 keeps about seven digits, so large totals accumulated one item at a time drift, and adding a small number to a large one can have no effect. I pick the dtype on purpose, widen before arithmetic, accumulate in float64 when needed and compare with a tolerance."
+  followUps: ["Why might you still use float32?", "How would you detect an overflow?"]
+
+- question: "How do you cut the memory use of a NumPy pipeline?"
+  modelAnswer: "First estimate it: elements times bytes per element, including temporary arrays. Then consider a smaller dtype if precision allows, use views instead of copies where safe, use in-place operations or the out argument for large temporaries, avoid broadcasts that create huge intermediates, and process the data in chunks. I measure before and after, and watch for aliasing bugs introduced by in-place changes."
+  followUps: ["What are the risks of in-place operations?", "How much memory does a (10000, 10000) float64 array need?"]
+
+- question: "How do you make an experiment that uses random numbers reproducible?"
+  modelAnswer: "Create one Generator with np.random.default_rng and a recorded seed, and pass it to the code that needs randomness. Record library versions and the environment too, because NumPy only promises the same stream for the same seed, calls, build and machine, and the Generator stream may change between versions. For parallel work, create independent streams and do not share one seed across workers."
+  followUps: ["Why is a global seed fragile?", "Does a fixed seed make a result trustworthy?"]
+
+- question: "Your array has missing values stored as NaN. What do you do before computing statistics?"
+  modelAnswer: "Count them with np.isnan and look at where they are, because the pattern matters. A plain mean or sum would return NaN. I could drop them, use nanmean and related functions, or fill them with a value learned from the training data only. Whatever I choose, I write it down, since silently skipping values can bias a result."
+  followUps: ["Why is n == np.nan always False?", "How could imputation leak test information?"]

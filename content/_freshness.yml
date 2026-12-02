@@ -64,3 +64,9 @@ items:
   - quest: ml-fundamentals
     claim: "Hedged and unverified statements: Elements of Statistical Learning and mml-book chapter bodies (contents pages only read), CS229 notes (PDF unreadable, not cited), kNN query cost as a rule of thumb (normal-equation cost n*d^2 + d^3 is stated in d2l 2.1), precision-recall preferred over ROC on imbalanced data, scaling needed for kNN and k-means, double descent and scaling-law details beyond the abstracts, benchmark contamination and generative-model evaluation difficulties"
     verifiedOn: 2026-12-01
+  - quest: numpy-and-vectorization
+    claim: "NumPy 2.5 manual pages cited (What is NumPy, beginners, broadcasting, indexing, copies and views, data types, ufuncs, sum, reshape, transpose, strides, vectorize, Generator, random compatibility, Array API compatibility: main namespace from 2.3.0 matches the 2024.12 standard), Harris et al. Nature 585, 357-362 (2020), array API standard 2025.12 purpose page, PyTorch 2.15 broadcasting and tensor views pages, JAX common gotchas page; plus behaviours I ran on NumPy 2.5.5 with Python 3.13.7 on Windows (default int64, overflow wrap, float32 sums, NaN, overlap, add.at, softmax, empty-array strides) and my own timing (1,000,000 element multiply: list about 85 to 130 ms, NumPy about 3 to 5.5 ms)"
+    verifiedOn: 2026-12-02
+  - quest: numpy-and-vectorization
+    claim: "Hedged and unverified statements: GPU data-transfer cost, Array API support outside NumPy, memory-order speed effects as general guidance, default integer type on other systems, library default dtypes when porting code"
+    verifiedOn: 2026-12-02
