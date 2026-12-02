@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { loadPyodide, type PyodideInterface } from "pyodide";
 import { HARNESS_PY } from "./harness";
 import { parseHarnessOutput, type RunResult } from "./parse";
@@ -28,6 +28,11 @@ beforeAll(async () => {
   const fn = py.globals.get("run_submission");
   run = (code, tests, hidden) => parseHarnessOutput(fn(code, tests, hidden ?? null) as string);
 }, 120_000);
+
+// Every test here runs Python synchronously. With hundreds of them back to back the worker's event
+// loop never turns, and vitest gives up on its progress messages ("Timeout calling onTaskUpdate")
+// even though the tests pass. Yielding after each one lets those messages through.
+afterEach(() => new Promise<void>((resolve) => setImmediate(resolve)));
 
 const read = (dir: string, f: string) => fs.readFileSync(path.join(dir, f), "utf8");
 const readOpt = (dir: string, f: string) => (fs.existsSync(path.join(dir, f)) ? read(dir, f) : undefined);
