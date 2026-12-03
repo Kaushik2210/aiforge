@@ -70,3 +70,9 @@ items:
   - quest: numpy-and-vectorization
     claim: "Hedged and unverified statements: GPU data-transfer cost, Array API support outside NumPy, memory-order speed effects as general guidance, default integer type on other systems, library default dtypes when porting code"
     verifiedOn: 2026-12-02
+  - quest: pandas-and-data-cleaning
+    claim: "pandas behaviours and docs cited, checked with pandas 3.1.2 (NumPy 2.5.5, PyArrow 26.0.1, Python 3.13.7, Windows): copy-on-write default from 3.0, default str dtype with NaN from 3.0, groupby observed default True from 3.0.0, dropna and sort defaults, merge null-key matching, suffixes and MergeError, read_csv inference examples, reductions on all-missing data, date parsing and time zone errors, categorical memory byte counts; pandas user guide and API pages, Wickham Tidy Data (JSS 59(10), 2014), Polars and DuckDB overview pages; plus my own timing for adding two columns of 100,000 rows"
+    verifiedOn: 2026-12-03
+  - quest: pandas-and-data-cleaning
+    claim: "Hedged and unverified statements: which schema-validation library to use, Polars index differences, complexity figures as the standard algorithms (not pandas code paths), older 2.x chained-assignment behaviour beyond the migration guide"
+    verifiedOn: 2026-12-03

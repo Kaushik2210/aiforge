@@ -1,0 +1,39 @@
+- question: "What are a Series, a DataFrame and an index?"
+  modelAnswer: "A Series is a one-dimensional labelled array, and the labels form its index. A DataFrame is a two-dimensional table whose columns can have different dtypes and share one index. Many operations align data on those labels, which is convenient but can create missing values when labels do not match."
+  followUps: ["What happens when you add two Series with different labels?", "When would you reset the index?"]
+
+- question: "Explain loc, iloc and boolean masks."
+  modelAnswer: "loc selects by label and includes both ends of a slice, while iloc selects by integer position with a half-open slice. A boolean mask keeps rows where a condition is true; conditions are combined with & and | inside parentheses. For writing, I use one loc statement with the mask and the column."
+  followUps: ["Why does and fail between two masks?", "What happens with an integer index and loc?"]
+
+- question: "What is copy-on-write in pandas?"
+  modelAnswer: "It is the rule that any object derived from another behaves as a copy, so one statement cannot change two pandas objects. From pandas 3.0 it is the default and only mode, and chained assignment never updates the original. pandas can delay the actual copy until something is written. Code written for older versions should be checked."
+  followUps: ["How do you update a column conditionally?", "What about inplace methods on a selected column?"]
+
+- question: "How does pandas represent missing data, and what are the traps?"
+  modelAnswer: "It depends on the dtype: NaN in float and default string columns, NaT for datetimes, pd.NA in nullable types, and None in object columns. NaN does not equal itself, so I use isna. Integers with blanks become floats unless I use Int64. Reductions skip missing values, so an all-missing sum is 0, which can mislead."
+  followUps: ["What is three-valued logic with pd.NA?", "How do you decide between dropping and filling?"]
+
+- question: "A merge returned far more rows than the left table. Why, and how do you prevent it?"
+  modelAnswer: "The join key is repeated on both sides, or at least on the right, so each match produces its own row. I check uniqueness with duplicated on the key, decide whether the right table should be deduplicated or aggregated first, and pass validate to the merge so a violation raises an error. I also log row counts around joins."
+  followUps: ["How does an outer join differ from a left join?", "How does pandas treat missing keys compared with SQL?"]
+
+- question: "Explain split-apply-combine and the difference between agg and transform."
+  modelAnswer: "Group-by splits rows by key, applies a function to each group and combines the results. agg returns one row per group. transform returns a result aligned with the original rows, for example to subtract each group's mean. By default keys are sorted and missing keys dropped."
+  followUps: ["How do count and size differ?", "What does observed do for categorical keys?"]
+
+- question: "What is tidy data, and when would you use melt or pivot?"
+  modelAnswer: "In tidy data each variable is a column, each observation a row and each type of observational unit a table. When headers are values such as years, melt turns them into a variable column. pivot does the reverse for presentation, and pivot_table is needed when several rows must be aggregated into one cell."
+  followUps: ["Is a wide table always wrong?", "Why does pivot raise on duplicates?"]
+
+- question: "Your pandas job runs out of memory. What do you try?"
+  modelAnswer: "Measure with memory_usage(deep=True). Then load only needed columns, choose smaller numeric types, use categoricals for repetitive text, and read in chunks when partial results can be combined. If the work needs joins or sorts larger than memory, I move it to a tool built for that, such as a database or a streaming engine, after checking it fits the need."
+  followUps: ["Which statistics are hard to compute in chunks?", "When does a categorical not help?"]
+
+- question: "How do you make a cleaning pipeline trustworthy and reproducible?"
+  modelAnswer: "Keep the raw data unchanged, write each step as code, state dtypes and date formats, validate the schema, ranges and uniqueness, and record row counts and decisions. Pin versions, because defaults change between releases. Add tests on small tables with known answers."
+  followUps: ["What should happen when a check fails?", "How would you notice that the source changed?"]
+
+- question: "How can imputation leak test data, and how do you stop it?"
+  modelAnswer: "If the fill value is computed on all rows, it contains information about the test rows. I split first, learn the value on the training rows, and apply it unchanged to validation and test, and the same inside each cross-validation fold. A pipeline object helps keep the order right."
+  followUps: ["Does this matter for scaling too?", "What about leakage through duplicated rows across the split?"]

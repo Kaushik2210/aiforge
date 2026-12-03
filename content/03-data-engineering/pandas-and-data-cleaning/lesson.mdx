@@ -1,0 +1,575 @@
+---
+id: pandas-and-data-cleaning
+title: pandas and data cleaning
+realm: 3
+zone: Data foundations
+prerequisites: [numpy-and-vectorization]
+estimatedMinutes: 160
+verifiedOn: 2026-12-03
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "A Series is one column of values with an index of labels. A DataFrame is a table of columns that share one index, and each column has its own dtype. Many operations match rows by index label, not by position."
+  - "loc selects by label and includes the end of a slice. iloc selects by position and excludes the end. To change values, write one loc statement on the DataFrame itself; in pandas 3 a chained assignment never updates the original."
+  - "Missing data shows up as NaN, None, NaT or pd.NA depending on the dtype. NaN is not equal to itself, so find missing values with isna(), and decide on purpose whether to keep, drop or fill them."
+  - "Group-by is split, apply, combine. A merge matches rows by key and gives one output row per matching pair, so repeated keys on both sides multiply rows."
+  - "Tidy data puts each variable in a column, each observation in a row and each type of observational unit in its own table. Clean data is also checked data: types, ranges, uniqueness and a written record of every decision."
+coreComplexity:
+  - "Filtering with a mask and element-wise arithmetic look at every row, so they cost O(n). Whole-column operations have a far smaller constant factor than apply with axis=1 or iterrows."
+  - "Group-by and duplicate detection are usually about O(n) with hashing, plus sorting the g group keys, O(g log g). This is the cost of the standard algorithm, not a promise about every pandas code path."
+  - "A hash join costs about O(n + m + r), where r is the number of output rows. If one key appears a times on the left and b times on the right it produces a * b rows, so r can be as large as n * m."
+  - "Memory is roughly rows times bytes per value for each column, plus text storage. A categorical stores each distinct value once and a small code per row, which helps only when values repeat a lot."
+  - "Chunked reading keeps memory near the size of one chunk, but only for work whose partial results can be combined, such as sums and counts. A median cannot be combined from chunk medians."
+explainItBack:
+  prompt: "In 4 to 6 sentences, explain to a friend how you would clean a messy sales CSV before using it to train a model. Use the words dtype, missing and key, and say one way that information from the test data could leak into your cleaning."
+  rubric:
+    - "Describes inspecting first (shape, dtypes, missing counts, duplicates) and converting types on purpose, with a dtype or parsing choice for at least one column."
+    - "Handles missing values and duplicates by a stated rule, and checks a join key for repeats or unexpected row growth."
+    - "Explains that statistics used for filling (such as a mean or median) must be learned from the training rows only and then applied to the test rows, and mentions writing the decisions down or checking them in code."
+miniGame: none-yet
+bossId: pandas-and-data-cleaning-boss
+---
+
+# pandas and data cleaning
+
+> **Realm 3, Data Engineering.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "Arrays love tidy numbers," Mira says. "Real data arrives
+> with blank boxes, two spellings of one city and a date from the thirteenth
+> month. Bring the lantern."
+
+[NumPy and vectorization](/quests/numpy-and-vectorization/) gave you arrays of
+one type. **pandas** builds labelled tables on top of those ideas, and it is a
+common place to clean data before analysis or training.
+
+<Callout type="note" title="Honest about the browser">
+**This site's code runner does not load pandas or NumPy.** The pandas code in
+this lesson is a read-only sample marked *NOT RUNNABLE HERE*. The outputs in
+the comments were checked with **pandas 3.1.2** (NumPy 2.5.5, PyArrow 26.0.1,
+Python 3.13.7) on my own Windows computer. Older versions, especially 2.x,
+behave differently in places that I mark. Both challenges are plain Python: you
+build the rules yourself.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**A DataFrame is a spreadsheet that remembers its labels and its types.**
+
+A **Series** is one column: values plus a label for each value. A **DataFrame**
+is several columns side by side that share the row labels. Those labels are the
+**index**.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+df = pd.DataFrame({
+    "name": ["Asha", "Ben", "Cy"],
+    "age": [31, None, 40],
+    "city": ["Pune", "Oslo", None],
+})
+print(df)
+#    name   age  city
+# 0  Asha  31.0  Pune
+# 1   Ben   NaN  Oslo
+# 2    Cy  40.0   NaN
+print(df.dtypes)
+# name        str
+# age     float64
+# city        str
+```
+
+Look at three things already. The ages became floats, because one is missing.
+The missing age prints as `NaN`. The text columns have dtype `str`, which is the
+default string type from pandas 3.0 (pandas 2.x showed `object`).
+
+**Cleaning** means turning raw data into data you can trust: right types, one
+spelling per thing, no accidental repeats, and a clear decision for every blank.
+
+<Callout type="warn" title="Where the picture breaks">
+A spreadsheet lets you type anything in any cell. A pandas column has one dtype,
+and rows are matched by label when you combine objects. It also holds the data
+in memory, so a file much larger than your RAM needs another plan.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### The index matters
+
+Arithmetic between two Series lines them up **by label**.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+a = pd.Series([1, 2], index=[0, 1])
+b = pd.Series([10, 20], index=[1, 2])
+print((a + b).tolist())   # [nan, 12.0, nan]
+```
+
+Only label 1 exists on both sides. The others become missing, with no error.
+
+### Read and inspect
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import io
+import pandas as pd
+
+text = "id,zip,price,when\n1,00501,12,2026-01-05\n2,02134,n/a,2026-13-01\n"
+raw = pd.read_csv(io.StringIO(text))
+print(raw.dtypes)
+# id         int64
+# zip        int64     the leading zeros are gone
+# price    float64     'n/a' was read as missing
+# when         str     one date is impossible, so it stays text
+safe = pd.read_csv(io.StringIO(text), dtype={"zip": "str"})
+print(safe["zip"].tolist())   # ['00501', '02134']
+```
+
+Codes such as postcodes and account numbers are text, not numbers. Say so when
+you read. Watch for text that looks like a missing marker too: reading a column
+of country codes, `NA` (Namibia) became missing in my test.
+
+After loading, always look: `df.shape`, `df.head()`, `df.dtypes`, `df.info()`,
+`df.describe()`, `df.isna().sum()` and `df.duplicated().sum()`.
+
+### Select: loc, iloc and masks
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+s = pd.Series([10, 20, 30], index=["a", "b", "c"])
+print(s.loc["a":"b"].tolist())   # [10, 20]   by label, end INCLUDED
+print(s.iloc[0:1].tolist())      # [10]       by position, end excluded
+```
+
+A **boolean mask** keeps the rows where a condition is true. Combine conditions
+with `&`, `|` and `~`, and put each one in parentheses. Python's `and` raises an
+error, because a whole Series is not one true or false value.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+df = pd.DataFrame({"name": ["Asha", "Ben", "Cy"], "age": [31, None, 40]})
+print(df[(df["age"] > 30) & (df["name"] != "Cy")]["name"].tolist())   # ['Asha']
+print((df["age"] > 30).tolist())   # [True, False, True]   NaN > 30 is False
+try:
+    df[(df["age"] > 30) and (df["age"] < 50)]
+except ValueError as e:
+    print("refused:", type(e).__name__)   # refused: ValueError
+```
+
+### Chained assignment and copy-on-write
+
+**Copy-on-write** is the rule that anything you take out of a DataFrame behaves
+as a copy. According to the pandas migration guide it is the default, and the
+only mode, from **pandas 3.0**.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+df = pd.DataFrame({"name": ["Asha", "Ben"], "age": [31, 25]})
+
+df["age"][df["name"] == "Asha"] = 99      # two steps: warns ChainedAssignmentError
+print(df["age"].tolist())                 # [31, 25]   df did not change
+
+ages = df["age"]
+ages.iloc[0] = 1
+print(df["age"].tolist())                 # [31, 25]   only ages changed
+
+df.loc[df["name"] == "Asha", "age"] = 99  # one step on df itself
+print(df["age"].tolist())                 # [99, 25]
+```
+
+The same applies to `df["age"].fillna(0, inplace=True)`: it does not update
+`df`. Write `df["age"] = df["age"].fillna(0)`. In pandas 2.x without
+copy-on-write, a chained write could sometimes change the original, so old
+tutorials may mislead you.
+
+### Missing values and their traps
+
+| You see | Where it appears |
+|---|---|
+| `NaN` | NumPy float columns, and the default `str` type |
+| `NaT` | date and time columns |
+| `pd.NA` | nullable types such as `Int64`, `boolean`, `string` |
+| `None` | what you write in Python; object columns keep it |
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import numpy as np
+import pandas as pd
+
+print(np.nan == np.nan)                 # False
+print(pd.NA == 1)                       # <NA>
+print(pd.Series([1, None, 3]).dtype)    # float64
+print(pd.Series([1, None, 3], dtype="Int64").dtype)   # Int64
+try:
+    bool(pd.NA)
+except TypeError as e:
+    print(e)                            # boolean value of NA is ambiguous
+
+s = pd.Series([1, None, 3])
+print(s.mean())                         # 2.0   missing values are skipped
+print(pd.Series([np.nan]).sum())        # 0.0   a sum of nothing is 0
+print(pd.Series([np.nan]).mean())       # nan
+print(pd.Series([np.nan]).sum(min_count=1))   # nan
+```
+
+Use `isna()` and `notna()` to find missing values, never `==`. Then choose:
+**keep** them, **drop** rows (`dropna`), or **fill** them (`fillna`) with a
+constant, a mean, a median or a mode. `mode()` can return several values, sorted,
+so `s.mode().iloc[0]` takes the smallest. If every value is missing, the mean is
+`NaN` and filling with it changes nothing.
+
+Filling is a claim about the data. Often it helps to add a column that records
+which values were missing before you fill.
+
+### Duplicates
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+d = pd.DataFrame({"a": [1, 1, 2, 1], "b": ["x", "x", "y", "z"]})
+print(d.duplicated().tolist())               # [False, True, False, False]
+print(d.duplicated(keep="last").tolist())    # [True, False, False, False]
+print(d.duplicated(keep=False).tolist())     # [True, True, False, False]
+print(d.drop_duplicates(subset=["a"]).index.tolist())   # [0, 2]
+```
+
+Decide what makes a row "the same". Two identical orders may be a double upload,
+or a customer who really bought twice. `keep=False` drops every member of a
+repeated group.
+
+### Types and dates
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+print(pd.to_numeric(pd.Series(["1", "x", "3"]), errors="coerce").tolist())
+# [1.0, nan, 3.0]
+print(pd.Series([1.9, -1.9]).astype(int).tolist())        # [1, -1]   cut, not rounded
+print(pd.Series(["False", ""]).astype(bool).tolist())     # [True, False]
+print(pd.Series([300]).astype("int8").tolist())           # [44]      wrapped
+
+dates = pd.to_datetime(
+    pd.Series(["2026-01-05", "2026-13-01"]), format="%Y-%m-%d", errors="coerce"
+)
+print(dates.isna().tolist())                              # [False, True]
+print(pd.to_datetime("03/04/2026").month)                 # 3
+print(pd.to_datetime("03/04/2026", dayfirst=True).month)  # 4
+```
+
+Give an explicit `format` when you know it. `errors="coerce"` turns bad values
+into missing ones, so **count them** afterwards. The same text can mean March or
+April, and only you know which your source meant.
+
+### String cleaning
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+city = pd.Series(["  Pune ", "PUNE", "pune", None])
+print(city.str.strip().str.lower().tolist())   # ['pune', 'pune', 'pune', nan]
+
+money = pd.Series(["$1,200", "$30"]).str.replace(r"[$,]", "", regex=True)
+print(pd.to_numeric(money).tolist())           # [1200, 30]
+```
+
+Clean text **before** you look for duplicates or group by it. Otherwise one city
+becomes three.
+
+### Group-by: split, apply, combine
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+df = pd.DataFrame({"k": ["b", "a", None, "a", "c"], "v": [1, None, 5, 3, None]})
+print(df.groupby("k")["v"].sum().to_dict())     # {'a': 3.0, 'b': 1.0, 'c': 0.0}
+print(df.groupby("k")["v"].count().to_dict())   # {'a': 1, 'b': 1, 'c': 0}
+print(df.groupby("k").size().to_dict())         # {'a': 2, 'b': 1, 'c': 1}
+print(df.groupby("k", dropna=False)["v"].sum().iloc[-1])   # 5.0   the NaN group
+```
+
+pandas **splits** rows by key, **applies** a function to each group and
+**combines** the results. By default the keys are sorted and rows with a missing
+key are dropped (`dropna=True`). `count` counts non-missing values and `size`
+counts rows. In the all-missing group `c`, the sum is `0.0` while `mean`, `min`
+and `max` give `NaN`.
+
+`agg` gives one row per group. `transform` gives a value for every original row,
+which is handy for "this value minus its group mean".
+
+For categorical keys, the `observed` default is `True` from pandas 3.0 (it was
+`False` before), so categories with no rows no longer appear unless you ask.
+
+### Merge and concat
+
+`merge` is a database-style join. `how="left"` keeps every left row; `inner`
+keeps only matches; `right` and `outer` are the other two; `cross` pairs every
+row with every row.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+left = pd.DataFrame({"id": [3, 1, 2, None], "v": ["a", "b", "c", "d"]})
+right = pd.DataFrame({"id": [1, 1, 3, None], "v": ["x", "y", "z", "w"]})
+out = left.merge(right, on="id", how="left")
+print(out["v_x"].tolist())   # ['a', 'b', 'b', 'c', 'd']
+print(out["v_y"].tolist())   # ['z', 'x', 'y', nan, 'w']
+```
+
+Three things happened. Customer `b` appears twice, once per match. A shared
+column name got the suffixes `_x` and `_y`. And the missing key matched the
+missing key: the pandas `merge` page warns that this differs from usual SQL.
+
+**Many-to-many explosion.** If a key appears 100 times on each side, you get
+100 * 100 = 10,000 rows from that one key. Guard it:
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+left = pd.DataFrame({"id": [1, 2]})
+right = pd.DataFrame({"id": [1, 1], "tag": ["x", "y"]})
+try:
+    left.merge(right, on="id", how="left", validate="many_to_one")
+except pd.errors.MergeError:
+    print("right keys are not unique")   # right keys are not unique
+```
+
+`indicator=True` adds a column that says `both`, `left_only` or `right_only`.
+
+`concat` stacks tables. Columns are matched by name, and gaps become missing.
+It keeps the old index labels unless you pass `ignore_index=True`. Collect the
+pieces in a list and concatenate once.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+both = pd.concat([pd.DataFrame({"a": [1]}), pd.DataFrame({"b": [2]})])
+print(both.index.tolist(), both.shape)   # [0, 0] (2, 2)
+```
+
+### Reshape: melt, pivot and tidy data
+
+Hadley Wickham's *Tidy Data* paper gives three rules: each **variable** is a
+column, each **observation** is a row, and each **type of observational unit** is
+a table. A common mess is column headers that are really values, such as years.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+wide = pd.DataFrame({"city": ["Pune", "Oslo"], "2024": [1, 2], "2025": [3, 4]})
+long = wide.melt(id_vars="city", var_name="year", value_name="sales")
+print(long.shape, long.columns.tolist())   # (4, 3) ['city', 'year', 'sales']
+
+back = long.pivot(index="city", columns="year", values="sales")
+print(back.loc["Oslo"].tolist())           # [2, 4]
+
+twice = pd.concat([long, long])
+total = twice.pivot_table(index="city", columns="year", values="sales", aggfunc="sum")
+print(total.loc["Pune"].tolist())          # [2, 6]
+```
+
+`melt` goes from wide to long. `pivot` goes back, but raises `ValueError` if two
+rows fall into the same cell. `pivot_table` combines them with the function you
+choose.
+
+<Step prompt="You merge 1,000 orders (left) with a customer table where one customer ID appears twice. Can the result have more than 1,000 rows?">
+Yes. With a left merge, every order for that customer is repeated once per
+matching customer row. Check the row count before and after, or pass
+`validate="many_to_one"`.
+</Step>
+
+### Vectorised, apply or iterrows
+
+Prefer whole-column operations. I timed adding two integer columns of 100,000
+rows. My own measurement (pandas 3.1.2, Python 3.13.7, one Windows laptop):
+
+| Way | Best time, in a few sessions |
+|---|---|
+| `df["a"] + df["b"]` | about 0.1 to 0.25 ms |
+| a loop over `itertuples` | about 25 to 70 ms |
+| `df.apply(..., axis=1)` | about 0.35 to 2.7 s |
+| a loop over `iterrows` | about 1.3 to 4.7 s |
+
+Your numbers will differ. The order of magnitude is the lesson. `iterrows` has a
+second problem: each row is a Series with one dtype, so in a table with an int
+and a float column, the int arrives as a float.
+
+---
+
+## L3. Build it
+
+Two challenges, both pure Python. A table is a list of dicts and `None` means
+missing.
+
+1. **`clean-rows`**. Write `drop_duplicates(rows, subset=None, keep="first")`
+   and `fill_missing(rows, column, strategy="mean", value=None)`.
+2. **`group-and-join`**. Write `group_aggregate(rows, key, column, agg)` and
+   `left_join(left, right, on)`.
+
+I compared both solutions with pandas 3.1.2 on 1,500 random tables. They agree
+on which values and rows come out, once `NaN` is read as `None`, for number
+sums and means and for join keys of matching types. The deliberate differences:
+
+- Your functions keep each existing value's Python type. A pandas numeric column
+  with a missing value becomes float.
+- A missing result is `None`, not `NaN`.
+- With an empty right table, your `left_join` adds no columns, because a list of
+  dicts with no rows has no column names. pandas knows them and adds them.
+
+Both reject clashing suffix names (pandas raises `MergeError`). Outside the
+comparison: pandas raised `ValueError` when I joined a number key column with a
+text key column, while your `left_join` simply finds no match. pandas joins text
+in a `sum`, while the challenge's `sum` is for numbers. pandas keeps the key
+column in its left position; dicts here are compared without column order.
+
+---
+
+## L4. Production reality
+
+### Validate, do not hope
+
+Write your expectations as code and run it on every new file.
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+def check(df):
+    problems = []
+    missing = {"id", "age"} - set(df.columns)
+    if missing:
+        return [f"missing columns: {sorted(missing)}"]
+    if not df["id"].is_unique:
+        problems.append("id is not unique")
+    if not df["age"].dropna().between(0, 120).all():
+        problems.append("age out of range")
+    return problems
+
+print(check(pd.DataFrame({"id": [1, 1], "age": [5, 200]})))
+# ['id is not unique', 'age out of range']
+```
+
+A **schema check** covers column names, dtypes, ranges, allowed values,
+uniqueness and the share of missing values. Libraries exist for this
+(TODO-VERIFY which one fits your project). Plain asserts are a good start.
+
+### Silent type coercion
+
+Types can change without asking. Integers with a blank become floats. A column
+with one stray word is read as text. Adding two text columns of digits joins
+them: `pd.Series(["1", "2"]).sum()` gave `'12'`. Large `int64` sums can wrap:
+summing two values of 2 to the power 62 gave a negative number in my test.
+pandas 3 does refuse some bad writes, such as putting `1.5` into an `int64`
+Series, with `TypeError`. State dtypes when reading and check them after.
+
+### Memory and chunks
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import io
+import pandas as pd
+
+city = pd.Series(["Pune", "Oslo", "Lima"] * 100_000)
+print(city.memory_usage(deep=True))                     # 3600132
+print(city.astype("category").memory_usage(deep=True))  # 300169
+
+text = "a\n" + "1\n" * 10
+total = 0
+for chunk in pd.read_csv(io.StringIO(text), chunksize=4):
+    total += chunk["a"].sum()
+print(total)   # 10
+```
+
+The exact byte counts depend on version and backend. The pandas scaling guide
+suggests reading only the columns you need (`usecols`), using smaller numeric
+types and categoricals, and reading in chunks. A categorical helps when few
+values repeat many times, and much less when almost every value is unique.
+Writing a value that is not one of its categories raises `TypeError`.
+
+### Time zones
+
+```python
+# NOT RUNNABLE HERE: pandas is not loaded in this site's browser runner.
+import pandas as pd
+
+t = pd.Timestamp("2026-01-01 20:00", tz="UTC")
+print(t.tz_convert("Asia/Kolkata"))   # 2026-01-02 01:30:00+05:30
+try:
+    pd.Series(pd.to_datetime(["2026-10-25 02:30"])).dt.tz_localize("Europe/Oslo")
+except ValueError:
+    print("ambiguous time")           # ambiguous time
+```
+
+`tz_localize` says what zone a naive clock time is in. `tz_convert` shows the
+same instant in another zone. Around daylight-saving changes a local time can
+happen twice or not at all, and pandas raised an error for both in my test.
+Comparing a naive and an aware timestamp raises `TypeError`. A common habit is
+to store UTC and convert for display. Note that the date itself can change.
+
+### Reproducible pipelines
+
+- Never edit the raw file. Write code that turns raw into clean.
+- Put each step in a function that takes a DataFrame and returns a new one.
+- Record row counts before and after every drop and every merge.
+- Keep a short **cleaning log**: what you changed, why, and how many rows it
+  touched. "Dropped 14 exact duplicates from the double upload on one date."
+- Pin library versions. pandas 3.0 changed defaults, as you saw.
+
+### Leakage: split before you learn
+
+If you fill missing ages with the mean of the **whole** dataset, then split into
+train and test, the training data has seen the test rows. Split first. Learn the
+fill value from the training rows, then apply that same number to both parts.
+[Machine learning fundamentals](/quests/ml-fundamentals/) introduced data
+leakage, and the planned quest *Data leakage and splits* goes deeper.
+
+---
+
+## L5. Frontier
+
+A map, not a manual. Check current documentation before you depend on a detail.
+
+**Arrow-backed dtypes.** pandas can store columns using Apache Arrow through
+PyArrow, for example with `dtype_backend="pyarrow"` in `read_csv`. The pandas
+PyArrow guide lists more data types and missing-value support for all of them.
+Some operations may behave differently from NumPy-backed columns, so test.
+
+**Polars.** A DataFrame library written in Rust. Its documentation shows a query
+built with `scan_csv` and run with `collect`, optimised before it runs, and a
+streaming mode for data that does not fit in memory. It does not use pandas
+indexes in the same way (TODO-VERIFY), so code does not port line by line.
+
+**DuckDB.** An analytical database that runs inside your own process. Its site
+says it can run SQL on pandas DataFrames without importing them first. Useful
+when a join or group-by reads more naturally as SQL, which you meet in the
+planned SQL quest.
+
+Questions to carry forward: when is a database a better home for the data than a
+DataFrame? How much of your cleaning should happen before the data reaches
+Python at all?
+
+---
+
+## Game
+
+No mini-game yet for this quest. For practice, take any small CSV you are
+allowed to use, write down five expectations about it, and check each one in
+code before you change anything.

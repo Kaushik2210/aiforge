@@ -1,0 +1,248 @@
+- id: series-index
+  question: What is the index of a pandas Series?
+  options:
+  - The set of labels that goes with the values
+  - The dtype of the values
+  - A count of the missing values
+  - A copy of the values sorted in order
+  answer: 0
+  explanation: Each value has a label, and the labels are the index. Many operations match rows by label.
+  whyWrong:
+    "1": The dtype describes the type of the values, not their labels.
+    "2": Missing values are counted with isna().sum().
+    "3": The index holds labels and does not sort or duplicate the values.
+- id: loc-vs-iloc
+  question: s has index ['a', 'b', 'c']. What do s.loc['a':'b'] and s.iloc[0:1] return?
+  options:
+  - One row each
+  - Two rows from loc and one row from iloc
+  - Two rows each
+  - One row from loc and two rows from iloc
+  answer: 1
+  explanation: loc slices by label and includes the end label. iloc slices by position like a Python list and excludes the end.
+  whyWrong:
+    "0": loc includes the end label 'b', so it returns two rows.
+    "2": iloc[0:1] stops before position 1.
+    "3": It is the other way round.
+- id: predict-align
+  kind: predict-output
+  question: pandas adds two Series by label. This plain Python version shows the rule. What does it print?
+  code: |
+    a = {0: 1, 1: 2}
+    b = {1: 10, 2: 20}
+    print([a[k] + b[k] if k in a and k in b else None for k in sorted(set(a) | set(b))])
+  options:
+  - '[11, 22]'
+  - '[1, 12, 20]'
+  - '[None, 12, None]'
+  - '[12]'
+  answer: 2
+  explanation: Only label 1 is on both sides. pandas gives NaN for the other labels, with no error.
+  whyWrong:
+    "0": That adds by position. pandas matches labels.
+    "1": Missing partners are not treated as zero here.
+    "3": Labels found on one side only still appear in the result.
+- id: mask-parentheses
+  question: Which line correctly keeps rows where age is over 30 and city is Pune?
+  options:
+  - df[df["age"] > 30 and df["city"] == "Pune"]
+  - df[df["age"] > 30 & df["city"] == "Pune"]
+  - df.iloc["age" > 30]
+  - df[(df["age"] > 30) & (df["city"] == "Pune")]
+  answer: 3
+  explanation: Use & between conditions and put each condition in parentheses, because & binds more tightly than the comparisons.
+  whyWrong:
+    "0": and asks a whole Series to be one true or false value, which raises ValueError.
+    "1": Without parentheses Python evaluates 30 & df["city"] first.
+    "2": iloc selects by position, and comparing a string with a number is an error.
+- id: spot-bug-chained
+  kind: spot-bug
+  question: In pandas 3, why does df stay unchanged after this line?
+  code: |
+    df["age"][df["name"] == "Asha"] = 99
+  options:
+  - It is a chained assignment, so the write goes to a temporary object that behaves as a copy
+  - Boolean masks cannot be used for writing
+  - 99 has the wrong dtype for any column
+  - The name column must be the index first
+  answer: 0
+  explanation: Under copy-on-write a chained assignment never updates the original. Write df.loc[df["name"] == "Asha", "age"] = 99.
+  whyWrong:
+    "1": A mask inside one loc statement writes correctly.
+    "2": The problem is the two-step selection, not the value.
+    "3": A mask on any column works with loc.
+- id: nan-equality
+  question: How should you find the rows where a column is missing?
+  options:
+  - df[df["x"] == None]
+  - df[df["x"].isna()]
+  - df[df["x"] == float("nan")]
+  - df[df["x"] == ""]
+  answer: 1
+  explanation: NaN is not equal to anything, including itself, so only isna() or notna() find missing values reliably.
+  whyWrong:
+    "0": 'Comparing with None does not find missing values: in my pandas 3.1.2 test it gave False for float, text and object columns (a nullable Int64 column gives NA instead).'
+    "2": NaN never equals NaN.
+    "3": An empty string is a value, not the same thing as missing.
+- id: predict-nan
+  kind: predict-output
+  question: What does this plain Python code print?
+  code: |
+    x = float("nan")
+    print(x == x, x != x)
+  options:
+  - True False
+  - False False
+  - False True
+  - True True
+  answer: 2
+  explanation: NaN compares unequal to itself, so == is False and != is True. pandas float columns use NaN for missing numbers.
+  whyWrong:
+    "0": That is true for ordinary numbers but not for NaN.
+    "1": The != test is the opposite of == here, so it is True.
+    "3": The two tests cannot both be True for NaN.
+- id: sum-all-missing
+  question: In pandas 3.1.2, what do sum() and mean() give for a Series holding only NaN?
+  options:
+  - NaN and NaN
+  - 0.0 and 0.0
+  - An error for both
+  - 0.0 and NaN
+  answer: 3
+  explanation: sum skips missing values, and the sum of nothing is 0. The mean of nothing is NaN. Use min_count=1 if an empty sum should be NaN.
+  whyWrong:
+    "0": The default sum returns 0.0, not NaN.
+    "1": The mean has no values to average.
+    "2": Neither call raises.
+- id: predict-mode-tie
+  kind: predict-output
+  question: pandas lists tied modes in sorted order. This code picks the smallest. What does it print?
+  code: |
+    from collections import Counter
+    c = Counter([5, 5, 2, 2, 9])
+    top = max(c.values())
+    print(min(v for v, n in c.items() if n == top))
+  options:
+  - "2"
+  - "5"
+  - "9"
+  - "4.6"
+  answer: 0
+  explanation: 5 and 2 both appear twice, and 2 is the smaller of the tied values.
+  whyWrong:
+    "1": 5 ties for the highest count but is not the smallest.
+    "2": 9 appears only once.
+    "3": That is the mean, not the mode.
+- id: groupby-nan-key
+  question: Some rows have a missing group key. What does df.groupby("k")["v"].sum() do with them by default?
+  options:
+  - Raises an error
+  - Leaves them out, because dropna is True by default
+  - Puts them in a group with sum 0
+  - Adds them to the first group
+  answer: 1
+  explanation: Rows with a missing key are dropped unless you pass dropna=False, which keeps them as their own group.
+  whyWrong:
+    "0": No error is raised, which is why this is easy to miss.
+    "2": A NaN group appears only with dropna=False, and it holds the real sum.
+    "3": Rows are never moved into another group.
+- id: count-vs-size
+  question: A group has 3 rows and one value is missing. What do count and size report?
+  options:
+  - count 3, size 2
+  - count 3, size 3
+  - count 2, size 3
+  - count 2, size 2
+  answer: 2
+  explanation: count counts non-missing values, and size counts rows.
+  whyWrong:
+    "0": It is the other way round.
+    "1": count skips the missing value.
+    "3": size includes rows with missing values.
+- id: predict-many-to-many
+  kind: predict-output
+  question: A join key appears 3 times on the left and 4 times on the right. What does this print?
+  code: |
+    left = ["k"] * 3
+    right = ["k"] * 4
+    print(len([(a, b) for a in left for b in right if a == b]))
+  options:
+  - "3"
+  - "4"
+  - "7"
+  - "12"
+  answer: 3
+  explanation: A join gives one row per matching pair, so 3 times 4 is 12.
+  whyWrong:
+    "0": Each left row matches all four right rows.
+    "1": Each right row matches all three left rows.
+    "2": The counts multiply, they do not add.
+- id: validate-merge
+  question: You expect the right table of a left merge to have one row per customer. What checks this during the merge?
+  options:
+  - validate="many_to_one"
+  - how="inner"
+  - ignore_index=True
+  - sort=True
+  answer: 0
+  explanation: validate checks key uniqueness before merging and raises MergeError if the right keys repeat.
+  whyWrong:
+    "1": An inner join keeps only matches and still multiplies repeated keys.
+    "2": That is a concat option about index labels.
+    "3": Sorting does not check uniqueness.
+- id: merge-null-keys
+  question: Both tables have a row with a missing key. What does pandas merge do?
+  options:
+  - It never matches them, exactly like SQL
+  - It matches them with each other
+  - It raises MergeError
+  - It drops both rows from every kind of join
+  answer: 1
+  explanation: The pandas merge documentation warns that null keys match each other, which differs from usual SQL behaviour.
+  whyWrong:
+    "0": That is the usual SQL rule, not the pandas one.
+    "2": No error is raised.
+    "3": The rows stay and are matched.
+- id: pivot-duplicates
+  question: Two rows fall into the same cell. What happens with long.pivot(index="city", columns="year", values="sales")?
+  options:
+  - The values are summed
+  - The first value wins
+  - It raises ValueError
+  - It creates two columns
+  answer: 2
+  explanation: pivot does not aggregate. Use pivot_table with an aggfunc that says how to combine them.
+  whyWrong:
+    "0": That is pivot_table with aggfunc="sum".
+    "1": pivot does not silently choose a value.
+    "3": Columns come from the values of the columns argument.
+- id: tidy-rules
+  question: A table has the columns city, 2024 and 2025. Why is it not tidy?
+  options:
+  - It has too few rows
+  - Column names must not be numbers for any reason
+  - Every table must have an id column
+  - The year is a variable, but its values are used as column headers
+  answer: 3
+  explanation: In tidy data each variable is a column. melt turns it into city, year and sales.
+  whyWrong:
+    "0": The number of rows has nothing to do with tidiness.
+    "1": The issue is that the headers are data, not that they look numeric.
+    "2": The tidy rules do not require an id column.
+- id: spot-bug-leakage
+  kind: spot-bug
+  question: What is wrong with this preparation for a model?
+  code: |
+    df["age"] = df["age"].fillna(df["age"].mean())
+    train, test = df.iloc[:800], df.iloc[800:]
+  options:
+  - The fill value is computed from all rows, so information from the test rows reaches the training data
+  - fillna cannot take a number
+  - iloc cannot slice rows
+  - The mean skips missing values, so it is always wrong
+  answer: 0
+  explanation: Split first, compute the mean from the training rows only, then use that number for both parts.
+  whyWrong:
+    "1": A number is a normal fill value.
+    "2": iloc slices rows by position.
+    "3": Skipping missing values is the default and is not the problem here.

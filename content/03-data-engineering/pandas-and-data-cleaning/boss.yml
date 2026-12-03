@@ -1,0 +1,20 @@
+id: pandas-and-data-cleaning-boss
+passMark: 0.8
+timeLimitSeconds: 1200
+quizItems:
+  - loc-vs-iloc
+  - mask-parentheses
+  - spot-bug-chained
+  - nan-equality
+  - sum-all-missing
+  - groupby-nan-key
+  - predict-many-to-many
+  - merge-null-keys
+  - tidy-rules
+  - spot-bug-leakage
+challenges:
+  - clean-rows
+  - group-and-join
+interleaveFrom:
+  - numpy-and-vectorization
+  - ml-fundamentals

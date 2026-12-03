@@ -1,0 +1,125 @@
+- title: "Tidy Data (Hadley Wickham, Journal of Statistical Software 59(10), 2014)"
+  url: "https://www.jstatsoft.org/article/view/v059i10"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "The three rules of tidy data and common kinds of messy data, such as headers that are values. DOI 10.18637/jss.v059.i10. The rules and problem list were read from the author's PDF copy at vita.had.co.nz."
+
+- title: "pandas docs: Migration guides (copy-on-write and the new string type)"
+  url: "https://pandas.pydata.org/docs/user_guide/migration.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Copy-on-write as default in 3.0, chained assignment, read-only NumPy arrays, and the str dtype with NaN as its missing value."
+
+- title: "pandas docs: 10 minutes to pandas"
+  url: "https://pandas.pydata.org/docs/user_guide/10min.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Series, DataFrame, viewing data, CSV input and output, concat and time series basics. Read on the 3.1.2 documentation."
+
+- title: "pandas docs: Indexing and selecting data"
+  url: "https://pandas.pydata.org/docs/user_guide/indexing.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "loc and iloc slicing rules, boolean indexing and isin."
+
+- title: "pandas docs: Working with missing data"
+  url: "https://pandas.pydata.org/docs/user_guide/missing_data.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "NaN, NaT and NA, comparisons, three-valued logic, fillna, dropna and reductions that skip missing values."
+
+- title: "pandas docs: Merge, join, concatenate and compare"
+  url: "https://pandas.pydata.org/docs/user_guide/merging.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Join types, the many-to-many warning, suffixes, validate, indicator and concat."
+
+- title: "pandas API: pandas.merge"
+  url: "https://pandas.pydata.org/docs/reference/api/pandas.merge.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Null keys matching each other, key order for left joins and default suffixes."
+
+- title: "pandas docs: Group by (split-apply-combine)"
+  url: "https://pandas.pydata.org/docs/user_guide/groupby.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Aggregation, transformation and filtration, sort and dropna defaults, count versus size."
+
+- title: "pandas API: DataFrame.groupby"
+  url: "https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.groupby.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "The observed default changing to True in 3.0.0."
+
+- title: "pandas API: Series.mode"
+  url: "https://pandas.pydata.org/docs/reference/api/pandas.Series.mode.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Modes are returned in sorted order and missing values are ignored by default."
+
+- title: "pandas docs: Reshaping and pivot tables"
+  url: "https://pandas.pydata.org/docs/user_guide/reshaping.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "melt, pivot and pivot_table."
+
+- title: "pandas docs: Time series and date functionality"
+  url: "https://pandas.pydata.org/docs/user_guide/timeseries.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "to_datetime, format, errors, dayfirst, tz_localize and tz_convert. The later part of the page was not read."
+
+- title: "pandas docs: Scaling to large datasets"
+  url: "https://pandas.pydata.org/docs/user_guide/scale.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Loading fewer columns, efficient dtypes, categoricals and chunking."
+
+- title: "pandas docs: Categorical data"
+  url: "https://pandas.pydata.org/docs/user_guide/categorical.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "When categoricals save memory and when they save little."
+
+- title: "pandas docs: PyArrow functionality"
+  url: "https://pandas.pydata.org/docs/user_guide/pyarrow.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Arrow-backed dtypes and dtype_backend."
+
+- title: "Python docs: statistics"
+  url: "https://docs.python.org/3/library/statistics.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "median of an even count, and how mode differs from the smallest-tie rule used in the challenge."
+
+- title: "Polars documentation"
+  url: "https://docs.pola.rs/"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "Rust core, scan_csv with collect, query optimisation and streaming."
+
+- title: "DuckDB: Why DuckDB"
+  url: "https://duckdb.org/why_duckdb"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-03
+  readFor: "In-process analytical database that can query pandas DataFrames."

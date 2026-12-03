@@ -1,0 +1,35 @@
+- mistake: "Writing through a chained selection and expecting the DataFrame to change."
+  why: "Under copy-on-write the intermediate object behaves as a copy, so the original is never updated."
+  detect: "Treat ChainedAssignmentError warnings as errors in tests, and write with one loc statement."
+
+- mistake: "Testing for missing values with == None or == NaN."
+  why: "NaN is not equal to anything, so the comparison finds nothing."
+  detect: "Search for comparisons with None or np.nan and replace them with isna()."
+
+- mistake: "Letting read_csv guess the type of codes such as postcodes."
+  why: "Digits are read as numbers, so leading zeros disappear."
+  detect: "Print dtypes after loading and compare a few raw lines with the table. Pass dtype for code columns."
+
+- mistake: "Merging on a key that is not unique without noticing."
+  why: "Each matching pair becomes a row, so counts and sums are inflated."
+  detect: "Compare row counts before and after, and pass validate to the merge."
+
+- mistake: "Forgetting that group-by drops rows with a missing key."
+  why: "dropna=True is the default, so totals can be smaller than the column total with no warning."
+  detect: "Compare the sum of the group sums with the overall sum, or pass dropna=False."
+
+- mistake: "Filling missing values with a statistic of the whole dataset before splitting."
+  why: "Information from the test rows reaches the training rows, so evaluation looks better than it is."
+  detect: "Check the order of the code: split first, then fit the fill value on training rows only."
+
+- mistake: "Using errors='coerce' and never counting what was coerced."
+  why: "Bad values turn into missing ones quietly, so a broken source looks like a few blanks."
+  detect: "Count missing values before and after the conversion and look at examples that failed."
+
+- mistake: "Grouping or removing duplicates before cleaning the text."
+  why: "Different case and stray spaces make one thing look like several."
+  detect: "List unique values and their counts for text columns, then normalise."
+
+- mistake: "Processing rows one by one with iterrows or apply."
+  why: "Each row runs Python code, and iterrows may change dtypes by putting a row into one Series."
+  detect: "Look for iterrows and axis=1, then time a whole-column version."

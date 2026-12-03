@@ -1,0 +1,26 @@
+- { id: c-series, front: "What is a Series?", back: "One column of values with an index: a label for each value." }
+- { id: c-dataframe, front: "What is a DataFrame?", back: "A table of columns that share one index. Each column has its own dtype." }
+- { id: c-align, front: "How does pandas add two Series?", back: "By matching index labels. A label on only one side gives a missing result." }
+- { id: c-loc-iloc, front: "loc versus iloc?", back: "loc selects by label and includes the slice end. iloc selects by position and excludes it." }
+- { id: c-mask, front: "How do you combine mask conditions?", back: "With &, | and ~, each condition in parentheses. Not with and, or, not." }
+- { id: c-cow, front: "What is copy-on-write?", back: "Anything taken from a DataFrame behaves as a copy. It is the only mode from pandas 3.0." }
+- { id: c-chained, front: "How do you set values safely?", back: "One statement on the object itself: df.loc[mask, column] = value." }
+- { id: c-missing-kinds, front: "Which missing markers exist?", back: "NaN for floats and the default str type, NaT for dates, pd.NA for nullable types, and None in plain Python." }
+- { id: c-isna, front: "How do you detect missing values?", back: "isna() or notna(). NaN == NaN is False." }
+- { id: c-skipna, front: "What do pandas reductions do with missing values?", back: "They skip them by default. An all-missing sum is 0 and the mean is NaN." }
+- { id: c-int-missing, front: "An integer column with a blank becomes what?", back: "float64 by default. The nullable Int64 type keeps integers and uses pd.NA." }
+- { id: c-duplicates, front: "keep='first', 'last' or False?", back: "Keep the first of each repeated group, the last, or drop every member of it." }
+- { id: c-coerce, front: "What does errors='coerce' do?", back: "Turns values that cannot be parsed into missing ones. Count them afterwards." }
+- { id: c-split-apply, front: "What is split-apply-combine?", back: "Split rows by key, apply a function to each group, combine the results." }
+- { id: c-groupby-defaults, front: "Two groupby defaults to remember?", back: "Keys are sorted, and rows with a missing key are dropped (dropna=True)." }
+- { id: c-count-size, front: "count or size?", back: "count counts non-missing values. size counts rows." }
+- { id: c-observed, front: "groupby observed default?", back: "True from pandas 3.0, False before. It matters for categorical keys." }
+- { id: c-merge-how, front: "What does how='left' keep?", back: "Every left row, in left order, with missing values where nothing matches." }
+- { id: c-many-to-many, front: "Why do merges explode?", back: "A key with a rows on the left and b on the right produces a * b rows. Use validate to check." }
+- { id: c-concat, front: "What does concat do with columns and index?", back: "Matches columns by name, fills gaps with missing values and keeps old index labels unless ignore_index=True." }
+- { id: c-melt-pivot, front: "melt and pivot?", back: "melt goes wide to long. pivot goes long to wide and raises on repeated cells; pivot_table aggregates them." }
+- { id: c-tidy, front: "The three tidy data rules?", back: "Each variable is a column, each observation is a row, each type of observational unit is a table." }
+- { id: c-vector, front: "Vectorised, apply or iterrows?", back: "Prefer whole-column operations. apply with axis=1 and iterrows run Python code per row and are far slower." }
+- { id: c-category, front: "When does category dtype save memory?", back: "When a column repeats a few distinct values many times." }
+- { id: c-tz, front: "tz_localize or tz_convert?", back: "localize attaches a zone to a naive clock time. convert shows the same instant in another zone." }
+- { id: c-leakage, front: "How do you impute without leaking?", back: "Split first, learn the fill value from training rows only, apply it to both parts." }
