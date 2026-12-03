@@ -1,0 +1,3 @@
+1. For duplicates, turn each row into a tuple of the compared values, always in the same column order. Tuples can be counted with `collections.Counter` or stored as dictionary keys.
+2. `keep="first"` remembers the first position of each tuple, `keep="last"` the last one (walking backwards works), and `keep=False` keeps only tuples counted once. Finish in the original order and return `dict(row)` copies.
+3. For filling, first collect the values that are not `None` (test with `is not None`, because 0 is a real value). If the list is empty, there is nothing to compute. For the mode, find the highest count, then take `min` of all values with that count.

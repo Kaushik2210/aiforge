@@ -1,0 +1,3 @@
+1. Group-by is split, apply, combine. Split: a dict from group value to a list of values. Create the list even when the value is `None`, so the group still appears. Apply: one small function per aggregation. Combine: loop over `sorted(groups)`.
+2. For the join, first build a dict from key to a list of right rows. Then each left row looks up its list. If there is none, use `[None]` so that it still produces one output row.
+3. Work out the output names before the loop: the shared names are the ones in both tables, apart from `on`. Check that the final list of names has no repeats. Reading `row[on]` for every row of both tables also gives you the `KeyError` for free.
