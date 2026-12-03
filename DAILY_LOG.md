@@ -848,3 +848,21 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 3: pandas and data cleaning, SQL and PostgreSQL, data leakage and splits.
+
+## Day 35: Realm 3 continues, pandas and data cleaning
+
+What shipped
+- Quest `pandas-and-data-cleaning` (Realm 3, second quest): L1 to L5 lesson with Mira, 17 quiz items (4 predict-output), 26 cards, 10 interview questions, 9 mistakes, sources, boss. It says the in-browser runner loads neither pandas nor NumPy; every pandas sample is marked not runnable here and was executed against pandas 3.1.2.
+- Challenges: `clean-rows` (drop_duplicates and fill_missing; 25 mutants caught) and `group-and-join` (group_aggregate and left_join; 24 mutants caught). Realm 3 counts 2 quests.
+
+Sources: pandas user guide and API pages, Wickham "Tidy Data" (JSS 59(10), 2014), Python statistics docs, Polars docs, DuckDB.
+
+Review
+- A separate reviewer re-ran every sample on real pandas and compared 6,000 random cases per function with no value or row differences (pandas refuses some joins with mismatched key types). It found and fixed undocumented differences from pandas (number versus text join keys, text sums, column order), an incomplete contract about NaN and comparable values, an overbroad complexity claim and weak tests that several wrong solutions passed; hidden tests and mutants were added.
+- My changes: widened the timing ranges after the reviewer's slower run, and corrected a quiz explanation that was not true for nullable integer columns. Verify, build and the full e2e suite (126) pass.
+
+TODO-VERIFY / not done
+- Which schema-validation library to recommend and how Polars handles indexes (the docs page was blocked). The timing table is one laptop's measurements. Not run in the in-browser editor beyond the runner integration test.
+
+Tomorrow
+- Realm 3: SQL and PostgreSQL, then data leakage and splits.
