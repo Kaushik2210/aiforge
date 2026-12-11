@@ -866,3 +866,25 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 3: SQL and PostgreSQL, then data leakage and splits.
+
+## Day 36: Realm 3 continues, SQL and PostgreSQL
+
+What shipped
+- Quest `sql-and-postgres` (Realm 3, third quest): L1 to L5 lesson with Mira, 16 to 17 quiz items, 33 cards, interview questions, 10 mistakes, 17 sources, boss. It teaches PostgreSQL and says plainly that nothing was executed on PostgreSQL: PostgreSQL-specific statements are from the docs, and SQLite outputs were run.
+- `sqlite3` works in the in-browser runner without changing it (Pyodide, SQLite 3.39.0), so both challenges are real SQL: `null-safe-queries` (the NOT IN trap, COUNT of a column, LEFT JOIN conditions; 25 mutants caught) and `windows-and-ctes` (ROW_NUMBER, RANK, running totals, LAG; 30 mutants caught). Realm 3 counts 3 quests.
+
+Sources: PostgreSQL 19 docs and versioning page, SQLite docs, Use The Index Luke, Codd (CACM 1970), OWASP, PgBouncer, pgvector, DuckDB.
+
+Review
+- A separate reviewer re-ran every SQL snippet on CPython SQLite and in the runner, confirmed the PostgreSQL claims against the docs, fixed an EXPLAIN comment, resolved several open items and added 7 mutants. It was cut off by a usage limit only after delivering its report.
+- My change: the lesson said RETURNING works on MERGE without a version; the 15 and 16 docs say it does not, so it now says from PostgreSQL 17.
+- My checks: verify and the full e2e suite (128) pass.
+
+Environment note
+- The local copy of the pinned pnpm (12.18.0) is broken on this machine, so verify was run with `npx -y pnpm@12.18.0 verify`. CI is unaffected.
+
+TODO-VERIFY / not done
+- The date-type and concurrency rows of the SQLite versus PostgreSQL table, and object-storage support claims, stay hedged.
+
+Tomorrow
+- Realm 3: data leakage and splits, the last Realm 3 quest.
