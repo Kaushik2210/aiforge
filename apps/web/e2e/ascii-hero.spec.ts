@@ -70,7 +70,8 @@ test("the skills page also shows the tree as layered text, hidden from assistive
   await expect(tree).toContainText("[*] Machine learning fundamentals");
   await expect(tree).toContainText("[*] NumPy and vectorization");
   await expect(tree).toContainText("[*] pandas and data cleaning");
-  await expect(tree).toContainText("[ ] SQL and PostgreSQL");
+  await expect(tree).toContainText("[*] SQL and PostgreSQL");
+  await expect(tree).toContainText("[ ] Data leakage and splits");
   await expect(tree).toContainText("<= Python basics");
   for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 900 });
