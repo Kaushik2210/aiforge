@@ -1,0 +1,43 @@
+- question: "Explain NULL and three-valued logic. Where does it bite?"
+  modelAnswer: "NULL means unknown, so comparing anything with it gives unknown, not true or false. WHERE and JOIN ON keep only rows where the test is true, so unknown rows vanish. AND and OR follow simple rules: false AND unknown is false and true OR unknown is true. The classic bites are col <> 'x' dropping NULL rows, NOT IN with a NULL in the list returning nothing, and aggregates skipping NULL. I test for it with IS NULL and IS DISTINCT FROM and always try a NULL row in my test data."
+  followUps: ["How does COUNT(*) differ from COUNT(column)?", "What does a UNIQUE constraint do with NULLs?"]
+
+- question: "What is the difference between WHERE and HAVING, and what is the logical order of a SELECT?"
+  modelAnswer: "The logical order is FROM and JOIN, WHERE, GROUP BY, HAVING, window functions, SELECT, DISTINCT, ORDER BY, then LIMIT. WHERE filters individual rows before grouping, so it cannot use aggregates. HAVING filters whole groups after aggregates exist. The order explains why a select alias cannot be used in WHERE but can be used in ORDER BY, and why window functions cannot be filtered in the same query level."
+  followUps: ["How would you filter on a window function result?", "Why can ORDER BY use an alias?"]
+
+- question: "Explain the join types and how a join can change the number of rows."
+  modelAnswer: "An inner join keeps pairs that match. A left join keeps every left row and fills the right columns with NULL when nothing matches. A full join keeps both sides. Each matching pair is one output row, so a key that appears a times on the left and b times on the right gives a times b rows. That inflates counts and sums when the join key is not unique. I check key uniqueness, compare row counts around the join, and aggregate the many-side before joining when needed."
+  followUps: ["Why can a WHERE clause turn a left join into an inner join?", "What is a semi-join, and when do you use EXISTS?"]
+
+- question: "Give two ways to get the top order per customer. Which would you choose?"
+  modelAnswer: "One is a window function: compute ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY amount DESC, id) in a CTE and keep row number 1. The other is a correlated subquery or a join to the per-customer maximum, which can return several rows on ties. I choose ROW_NUMBER when I need exactly one row and a defined tie-breaker, RANK when ties should all stay, and I always add a tie-breaker so the result is deterministic. PostgreSQL also offers DISTINCT ON for this pattern, which is not standard SQL."
+  followUps: ["What is the difference between RANK and DENSE_RANK?", "What is the default window frame and why does it matter for running totals?"]
+
+- question: "What are CTEs, and are they always the same as subqueries?"
+  modelAnswer: "A CTE is a named query introduced with WITH that makes a long query readable and lets you refer to a result several times. Recursive CTEs walk hierarchies or graphs. In recent PostgreSQL versions, a simple side-effect-free CTE that is used once can be inlined like a subquery, while one used several times is evaluated once, and you can force either with MATERIALIZED or NOT MATERIALIZED. So they are mainly a readability tool, and performance depends on the planner."
+  followUps: ["How does a recursive CTE stop?", "Can a CTE contain an INSERT or DELETE?"]
+
+- question: "How do you find out why a query is slow?"
+  modelAnswer: "I run EXPLAIN (ANALYZE) on a realistic copy of the data and read the plan from the inside out. I compare the estimated rows with the actual rows, because a big gap usually means stale statistics and a poor plan. I look for sequential scans on large tables, sorts spilling to disk, nested loops with many iterations and repeated query patterns from the application. Fixes include an index that matches the filter and join columns, rewriting a condition so it can use the index, running ANALYZE, or reducing the rows earlier. EXPLAIN ANALYZE really runs the statement, so I wrap writes in a transaction and roll back."
+  followUps: ["Why might the planner ignore an index?", "What does an index cost?"]
+
+- question: "What are transactions and ACID, and what do isolation levels change?"
+  modelAnswer: "A transaction groups statements so they succeed or fail together. ACID means atomic (all or nothing), consistent (constraints hold), isolated (concurrent transactions do not see each other's half-done work) and durable (committed data survives a crash). Isolation levels set how much one transaction can see of others: in PostgreSQL the default Read Committed gives each statement a fresh snapshot, Repeatable Read keeps one snapshot per transaction, and Serializable also detects anomalies that no serial order could produce. The higher levels can fail with a serialization error, so the application must retry the whole transaction."
+  followUps: ["What anomaly can still happen at Read Committed?", "How do long transactions hurt a PostgreSQL database?"]
+
+- question: "How do you prevent SQL injection?"
+  modelAnswer: "I never build SQL by joining strings with user input. Values go in as query parameters, so the database receives the SQL text and the values separately. Placeholders cannot stand in for table or column names or sort direction, so for those I map the user's choice to a fixed allow-list. I also connect with a role that has only the privileges the application needs, so a mistake cannot drop tables. Escaping by hand is error-prone and I avoid it."
+  followUps: ["Do ORMs make injection impossible?", "How would you let users pick the sort column safely?"]
+
+- question: "How would you build a training table in SQL without leaking the future?"
+  modelAnswer: "I start from the label table with one row per entity and a label time. Each feature is computed only from rows older than that time, with the condition in the join, for example events.ts < labels.label_ts, and the aggregate window is stated (such as the last 30 days). I check that no feature uses a column that is only known after the event, I keep the raw timestamps, and I split train and test by time when the production use is forward-looking. Then I test the table with a few hand-checked entities."
+  followUps: ["What is wrong with joining to a table of current customer status?", "How does time-based splitting help?"]
+
+- question: "When would you use PostgreSQL with pgvector, and when a dedicated vector database?"
+  modelAnswer: "pgvector stores embeddings in a vector column next to the rest of the data, so I can filter with ordinary SQL and keep one system, backups and permissions. It supports exact search and approximate HNSW and IVFFlat indexes, which trade some recall for speed. For a modest corpus and a team that already runs PostgreSQL it is often enough. If the corpus is very large, latency or recall targets are strict, or I need features the extension lacks, a dedicated engine may fit better. I would measure recall and latency on my own data before deciding."
+  followUps: ["What does an approximate index trade away?", "How do you measure recall?"]
+
+- question: "Name production practices that keep a PostgreSQL-backed service healthy."
+  modelAnswer: "Schema changes go through reviewed, versioned migrations, written to be safe on a live table, for example building indexes with CONCURRENTLY. Backups are tested by actually restoring them, and point-in-time recovery needs archived WAL. Applications use a connection pool because each connection costs resources, and transaction-level pooling restricts some session features. Transactions stay short. Roles follow least privilege. Queries list their columns, and I watch for N+1 query patterns and slow queries with EXPLAIN ANALYZE and the statistics views."
+  followUps: ["What can break in transaction pooling mode?", "How do you add a NOT NULL column to a large table?"]

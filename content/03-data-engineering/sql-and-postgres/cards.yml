@@ -1,0 +1,33 @@
+- { id: c-relation, front: "What is a relational table?", back: "A set of rows that all have the same named, typed columns. Rows have no built-in order." }
+- { id: c-keys, front: "Primary key versus foreign key?", back: "A primary key identifies a row and is unique and not NULL. A foreign key holds a value that must match a key in another table." }
+- { id: c-order, front: "Do rows come back in a fixed order?", back: "Only if you write ORDER BY. Without it the order is unspecified and can change." }
+- { id: c-clauses, front: "In what order does SQL logically run a query?", back: "FROM and JOIN, WHERE, GROUP BY, HAVING, window functions, SELECT, ORDER BY, LIMIT. This is why WHERE cannot see aliases or aggregates." }
+- { id: c-null, front: "What is NULL?", back: "A marker for unknown or missing. A comparison with NULL gives unknown, not true or false." }
+- { id: c-is-null, front: "How do you test for NULL?", back: "IS NULL or IS NOT NULL. Never = NULL, which is never true." }
+- { id: c-where-true, front: "Which rows does WHERE keep?", back: "Only rows where the condition is true. False and unknown rows are both dropped." }
+- { id: c-3vl, front: "AND and OR with unknown?", back: "false AND unknown is false. true OR unknown is true. Every other mix with unknown stays unknown." }
+- { id: c-not-in, front: "What is the NOT IN trap?", back: "If the list contains a NULL, x NOT IN (...) is never true. Use NOT EXISTS or filter NULLs out." }
+- { id: c-count, front: "COUNT(*) versus COUNT(col)?", back: "COUNT(*) counts rows. COUNT(col) counts rows where col is not NULL. SUM, AVG, MIN and MAX also skip NULL." }
+- { id: c-empty-sum, front: "SUM over no rows or only NULLs?", back: "NULL, not 0. Use COALESCE(SUM(x), 0) when you want 0." }
+- { id: c-where-having, front: "WHERE or HAVING?", back: "WHERE filters rows before grouping. HAVING filters groups after aggregates are computed." }
+- { id: c-group-null, front: "How does GROUP BY treat NULL keys?", back: "All NULLs form one group. This differs from pandas, which drops them by default." }
+- { id: c-left-join, front: "What does LEFT JOIN keep?", back: "Every left row, with NULL in the right columns when nothing matches." }
+- { id: c-left-where, front: "Why can WHERE break a LEFT JOIN?", back: "A condition on a right column is unknown for unmatched rows, so they vanish. Put it in ON instead." }
+- { id: c-explode, front: "Why do joins multiply rows?", back: "A key found a times on the left and b times on the right gives a * b rows. Check counts before and after." }
+- { id: c-union, front: "UNION or UNION ALL?", back: "UNION removes duplicates, which costs a sort or hash. UNION ALL keeps every row and is faster." }
+- { id: c-cte, front: "What is a CTE?", back: "A named query introduced with WITH that you can use like a temporary table inside one statement." }
+- { id: c-window, front: "What is a window function?", back: "A function with OVER (...) that computes per row over related rows without collapsing them like GROUP BY." }
+- { id: c-ranks, front: "ROW_NUMBER, RANK, DENSE_RANK?", back: "ROW_NUMBER never repeats. RANK repeats on ties and skips numbers. DENSE_RANK repeats on ties and skips none." }
+- { id: c-frame, front: "What is the default frame with ORDER BY in a window?", back: "From the start of the partition to the current row and all its peers, so tied rows share a running total." }
+- { id: c-returning, front: "What does RETURNING do?", back: "INSERT, UPDATE and DELETE can hand back the changed rows, which saves a second query. PostgreSQL has it, and so do recent SQLite versions." }
+- { id: c-constraints, front: "Name the main constraints.", back: "PRIMARY KEY, UNIQUE, NOT NULL, CHECK and FOREIGN KEY. They keep bad data out at the door." }
+- { id: c-check-null, front: "Does CHECK stop NULL?", back: "No. A check passes when the expression is true or NULL, so add NOT NULL when needed." }
+- { id: c-unique-null, front: "Can a UNIQUE column hold several NULLs?", back: "Yes by default in PostgreSQL and SQLite, because NULLs count as distinct. PostgreSQL has a NULLS NOT DISTINCT option to change that." }
+- { id: c-index, front: "What does an index trade?", back: "Faster lookups and sorts for slower writes and extra disk space." }
+- { id: c-explain, front: "EXPLAIN versus EXPLAIN ANALYZE?", back: "EXPLAIN shows the planned steps and estimates. EXPLAIN ANALYZE also runs the query and shows real times and row counts." }
+- { id: c-seq-scan, front: "When is a sequential scan fine?", back: "On small tables, or when a large share of rows match. The planner compares estimated costs." }
+- { id: c-acid, front: "What does ACID stand for?", back: "Atomicity, consistency, isolation, durability: all-or-nothing changes, valid states, concurrent transactions kept apart, and committed data that survives a crash." }
+- { id: c-isolation, front: "PostgreSQL default isolation level?", back: "Read Committed. Each statement sees data committed before it began. Repeatable Read and Serializable can fail and must be retried." }
+- { id: c-injection, front: "How do you stop SQL injection?", back: "Pass values as query parameters, allow-list identifiers, and connect with a role that has least privilege." }
+- { id: c-pit, front: "What is a point-in-time correct join?", back: "A feature join that uses only rows from before the label time, such as e.ts < label_ts. Anything later leaks the future." }
+- { id: c-pgvector, front: "What is pgvector?", back: "A PostgreSQL extension with a vector type and distance operators for similarity search, exact or with HNSW and IVFFlat indexes." }

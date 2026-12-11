@@ -1,0 +1,118 @@
+- title: "PostgreSQL documentation: Tutorial (SQL language, joins, views, transactions)"
+  url: "https://www.postgresql.org/docs/current/tutorial-join.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "Inner, left outer and self joins with the weather and cities example, and the advice to qualify column names and avoid SELECT *. Read on the current (version 19) documentation."
+
+- title: "PostgreSQL documentation: Transaction isolation"
+  url: "https://www.postgresql.org/docs/current/transaction-iso.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "The four standard levels, which behave as three in PostgreSQL, Read Committed as the default, snapshots, serialization failures with SQLSTATE 40001 and the need to retry."
+
+- title: "PostgreSQL documentation: Window functions (built-in list and frames)"
+  url: "https://www.postgresql.org/docs/current/functions-window.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "row_number, rank, dense_rank, lag and lead, the default frame with ORDER BY running to the last peer, and why last_value often needs a wider frame."
+
+- title: "PostgreSQL documentation: WITH queries (common table expressions)"
+  url: "https://www.postgresql.org/docs/current/queries-with.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "CTEs, MATERIALIZED and NOT MATERIALIZED, recursive CTEs and data-modifying statements in WITH."
+
+- title: "PostgreSQL documentation: Using EXPLAIN"
+  url: "https://www.postgresql.org/docs/current/using-explain.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "Cost, rows and width, EXPLAIN ANALYZE running the query (wrap writes in a transaction and roll back), scan types, why the planner may skip an index and the role of ANALYZE statistics."
+
+- title: "PostgreSQL documentation: Table constraints and RETURNING"
+  url: "https://www.postgresql.org/docs/current/ddl-constraints.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "CHECK passing on NULL, NOT NULL, UNIQUE with NULLS NOT DISTINCT, primary keys, foreign keys and ON DELETE actions. The sibling page dml-returning.html covers RETURNING on INSERT, UPDATE, DELETE and MERGE."
+
+- title: "PostgreSQL documentation: Sorting rows (ORDER BY and NULLS FIRST/LAST)"
+  url: "https://www.postgresql.org/docs/current/queries-order.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "NULLs sort as larger than any value by default, and row order is unspecified without ORDER BY."
+
+- title: "PostgreSQL documentation: Routine vacuuming and continuous archiving"
+  url: "https://www.postgresql.org/docs/current/routine-vacuuming.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "Dead row versions, transaction ID wraparound and autovacuum. The sibling page continuous-archiving.html covers base backups plus WAL for point-in-time recovery versus pg_dump."
+
+- title: "PostgreSQL project: Versioning policy"
+  url: "https://www.postgresql.org/support/versioning/"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "Version numbering since 10, five years of support per major version and the supported versions table (19 listed with first release 19 November 2026, 18, 17, 16, 15)."
+
+- title: "SQLite documentation: Window functions"
+  url: "https://www.sqlite.org/windowfunctions.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "Window functions added in SQLite 3.25.0, the default frame, the row_number, rank and dense_rank example table, lag, and the restrictions such as no window functions outside the result set and ORDER BY."
+
+- title: "SQLite documentation: NULL handling and Datatypes"
+  url: "https://www.sqlite.org/nulls.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "NULL behaviour compared across engines (UNIQUE allows many NULLs, DISTINCT and UNION treat NULLs as equal). The sibling page datatype3.html explains type affinity, dynamic typing and STRICT tables from 3.37.0."
+
+- title: "Use The Index, Luke (Markus Winand)"
+  url: "https://use-the-index-luke.com/"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "The free web edition's chapter list: anatomy of an index, the where clause, joins including the N+1 problem, sorting and grouping, top-N queries and how indexes affect writes. I read the front page only, not every chapter."
+
+- title: "A Relational Model of Data for Large Shared Data Banks (E. F. Codd, 1970)"
+  url: "https://www.engineering.upenn.edu/~zives/03f/cis550/codd.pdf"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "The original proposal of relations, keys and data independence. The PDF is a scan whose text could not be read here, so the citation (Communications of the ACM, volume 13, number 6, June 1970, pages 377 to 387) was checked against Crossref instead."
+
+- title: "OWASP SQL Injection Prevention Cheat Sheet"
+  url: "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "Parameterised queries, allow-lists for identifiers and sort order, the limits of prepared statements and least privilege for database accounts."
+
+- title: "PgBouncer documentation: Features"
+  url: "https://www.pgbouncer.org/features.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "Session, transaction and statement pooling, and the features that do not work in transaction pooling mode."
+
+- title: "pgvector README"
+  url: "https://github.com/pgvector/pgvector"
+  type: repo
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "The vector type, the <->, <=> and <#> distance operators, exact search by default, HNSW and IVFFlat indexes and the 2,000 dimension indexing limit for vector. The README install instructions name v1.0.0 and give 16,000 dimensions for vector and 2,000 for an indexed vector."
+
+- title: "DuckDB: Why DuckDB"
+  url: "https://duckdb.org/why_duckdb"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-09
+  readFor: "An in-process, columnar-vectorized analytical database. The sibling page duckdb.org/docs/2.0/data/parquet/overview.html covers querying Parquet files directly with projection and filter pushdown."

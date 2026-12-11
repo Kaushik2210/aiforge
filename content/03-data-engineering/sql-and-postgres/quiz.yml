@@ -1,0 +1,269 @@
+- id: primary-key
+  question: What does a primary key promise about a table?
+  options:
+  - Each row has a value (or set of values) that is never NULL and never repeated
+  - The rows are always stored in sorted order
+  - The column can only hold whole numbers
+  - Every other table must refer to it
+  answer: 0
+  explanation: A primary key identifies one row. It combines UNIQUE with NOT NULL. Other tables may refer to it with a foreign key, but they do not have to.
+  whyWrong:
+    "1": A table is a set of rows. Without ORDER BY the order of results is not promised.
+    "2": Keys can be text, such as an email address or a UUID.
+    "3": A table may have no foreign keys pointing at it.
+- id: where-null
+  question: In the city table, Lima has country NULL. Which rows does WHERE country <> 'NO' return?
+  options:
+  - Every city except Oslo, so Lima is included
+  - Every city whose country is known and is not NO, so Lima is left out
+  - No rows, because one value is NULL
+  - It raises an error until you add IS NULL
+  answer: 1
+  explanation: NULL <> 'NO' is unknown, not true. WHERE keeps only rows where the test is true, so Lima is dropped quietly. Write country IS NULL OR country <> 'NO' if you want Lima too.
+  whyWrong:
+    "0": That would need NULL <> 'NO' to be true, but SQL says unknown.
+    "2": Only the NULL row is affected. Other rows are tested normally.
+    "3": SQL never raises an error here. The row just disappears, which is why it is a trap.
+- id: predict-three-valued
+  kind: predict-output
+  question: Python's None can stand for SQL's unknown. This code follows the SQL rules for AND and OR. What does it print?
+  code: |
+    def sql_and(a, b):
+        if a is False or b is False:
+            return False
+        if a is None or b is None:
+            return None
+        return True
+
+    def sql_or(a, b):
+        if a is True or b is True:
+            return True
+        if a is None or b is None:
+            return None
+        return False
+
+    print(sql_and(None, False), sql_or(None, True), sql_and(None, True), sql_or(None, False))
+  options:
+  - None None None None
+  - False False None None
+  - False True None None
+  - False True True False
+  answer: 2
+  explanation: Unknown AND false is false, because one false is enough. Unknown OR true is true, because one true is enough. Unknown combined with the other value stays unknown.
+  whyWrong:
+    "0": Two of these have a known answer. A single false decides AND, and a single true decides OR.
+    "1": Unknown OR true is true, not false.
+    "3": With unknown and true under AND, the result depends on the unknown value, so it stays unknown.
+- id: not-in-null
+  question: orders.customer_id contains at least one NULL. What does SELECT name FROM customers WHERE id NOT IN (SELECT customer_id FROM orders) return?
+  options:
+  - The customers who have no orders
+  - All customers
+  - An error about NULL
+  - No rows at all
+  answer: 3
+  explanation: For a customer id that is not in the list, NOT IN has to say the id differs from every item, including the NULL. That comparison is unknown, so the whole test is never true. Use NOT EXISTS, or filter the NULLs out of the subquery.
+  whyWrong:
+    "0": That is what you wanted, but the NULL in the list makes every NOT IN test unknown.
+    "1": Unknown is not true, so no row passes the WHERE.
+    "2": SQL does not complain. It returns an empty result, which is easy to miss.
+- id: predict-count-null
+  kind: predict-output
+  question: This plain Python mimics COUNT(*), COUNT(column) and SUM(column) over the values 3, NULL and 5. What does it print?
+  code: |
+    values = [3, None, 5]
+    print(len(values), len([v for v in values if v is not None]), sum(v for v in values if v is not None))
+  options:
+  - 3 2 8
+  - 2 2 8
+  - 3 3 8
+  - 3 2 NULL
+  answer: 0
+  explanation: COUNT(*) counts rows, so 3. COUNT(column) and SUM skip NULL, so the count is 2 and the sum is 8.
+  whyWrong:
+    "1": COUNT(*) does not skip rows with a NULL, so it counts all 3.
+    "2": COUNT(column) skips the NULL, so it is 2, not 3.
+    "3": A sum over some values is a number. Only a sum over nothing but NULLs is NULL.
+- id: left-join-where
+  question: You LEFT JOIN trips to cities to keep cities with no trips, then add WHERE t.cost > 100. What happens to a city with no trips?
+  options:
+  - It stays, with NULL in the trip columns
+  - It disappears, because NULL > 100 is unknown and WHERE drops it
+  - It stays, with cost 0
+  - The query fails because cost may be NULL
+  answer: 1
+  explanation: The unmatched row has NULL in t.cost, so the WHERE test is unknown and the row is removed. The join behaves like an inner join. Move the condition into ON (ON ... AND t.cost > 100) to keep the city.
+  whyWrong:
+    "0": It would stay without the WHERE, but the WHERE runs after the join and removes it.
+    "2": SQL never replaces a missing match with 0 on its own.
+    "3": The query runs fine, which is why the bug hides.
+- id: predict-join-explosion
+  kind: predict-output
+  question: This code counts the pairs that an inner join on the key would make. a has keys k1, k1, k2 and b has keys k1, k1, k1, k3. What does it print?
+  code: |
+    a = ["k1", "k1", "k2"]
+    b = ["k1", "k1", "k1", "k3"]
+    print(len([1 for x in a for y in b if x == y]))
+  options:
+  - "3"
+  - "4"
+  - "6"
+  - "7"
+  answer: 2
+  explanation: Key k1 appears 2 times on the left and 3 times on the right, so it makes 2 * 3 = 6 pairs. k2 and k3 have no partner. A join multiplies repeated keys.
+  whyWrong:
+    "0": That counts left rows, not matching pairs.
+    "1": That counts right rows, not matching pairs.
+    "3": That is 3 + 4, the total number of input rows. A join counts pairs, not rows.
+- id: spot-bug-aggregate-in-where
+  kind: spot-bug
+  question: This query is meant to list cities that have more than one trip. Why does it fail?
+  code: |
+    SELECT city_id, COUNT(*)
+    FROM trip
+    WHERE COUNT(*) > 1
+    GROUP BY city_id;
+  options:
+  - GROUP BY must come before WHERE
+  - COUNT(*) cannot be selected next to city_id
+  - COUNT(*) needs a column name inside the brackets
+  - WHERE runs before the groups exist, so a condition on an aggregate belongs in HAVING
+  answer: 3
+  explanation: WHERE filters rows before grouping, so there is no count yet. Write GROUP BY city_id HAVING COUNT(*) > 1. The database reports an error here (PostgreSQL says aggregate functions are not allowed in WHERE).
+  whyWrong:
+    "0": The clause order is WHERE then GROUP BY, which is what the query has.
+    "1": Selecting the grouping column together with an aggregate is the normal pattern.
+    "2": COUNT(*) is valid. It counts rows.
+- id: predict-rank-ties
+  kind: predict-output
+  question: This plain Python computes RANK and DENSE_RANK for the scores 10, 10, 7, 3 (largest first). What does it print?
+  code: |
+    scores = [10, 10, 7, 3]
+    rank = [1 + sum(1 for t in scores if t > s) for s in scores]
+    dense = [1 + len({t for t in scores if t > s}) for s in scores]
+    print(rank, dense)
+  options:
+  - '[1, 1, 3, 4] [1, 1, 2, 3]'
+  - '[1, 2, 3, 4] [1, 2, 3, 4]'
+  - '[1, 1, 2, 3] [1, 1, 3, 4]'
+  - '[1, 1, 3, 4] [1, 1, 3, 4]'
+  answer: 0
+  explanation: RANK gives tied rows the same number and then skips, so 1, 1, 3, 4. DENSE_RANK does not skip, so 1, 1, 2, 3. ROW_NUMBER would be 1, 2, 3, 4 and never repeats.
+  whyWrong:
+    "1": That is ROW_NUMBER. Ties would still get different numbers.
+    "2": The two lists are swapped. RANK is the one with gaps.
+    "3": DENSE_RANK has no gaps, so its third value is 2.
+- id: window-in-where
+  question: You want the top order per customer. Which is correct in PostgreSQL and SQLite?
+  options:
+  - SELECT * FROM orders WHERE ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY amount DESC) = 1
+  - Put ROW_NUMBER() OVER (...) AS rn in a subquery or CTE, then filter WHERE rn = 1 in the outer query
+  - Use HAVING ROW_NUMBER() = 1 without OVER
+  - Use GROUP BY customer_id and select the amount column
+  answer: 1
+  explanation: Window functions are computed after WHERE, so they cannot appear in it. Compute the number in a CTE or subquery and filter in the outer query.
+  whyWrong:
+    "0": The database rejects window functions inside WHERE.
+    "2": ROW_NUMBER is only valid with OVER, and HAVING is for aggregates.
+    "3": Selecting a plain column that is not grouped or aggregated is an error in PostgreSQL, and in SQLite it returns an arbitrary row's value.
+- id: spot-bug-injection
+  kind: spot-bug
+  question: What is wrong with this code, and what is the fix?
+  code: |
+    name = request_value("name")
+    sql = f"SELECT id FROM users WHERE name = '{name}'"
+    rows = conn.execute(sql).fetchall()
+  options:
+  - Nothing, because f-strings are escaped automatically
+  - The query should use LIKE instead of =
+  - The user's text becomes part of the SQL, so it can change the query. Pass it as a parameter, for example conn.execute("... WHERE name = ?", (name,))
+  - fetchall should be fetchone
+  answer: 2
+  explanation: A value like ' OR '1'='1 turns the test into one that is always true. Parameters send the value separately from the SQL text, so the database never parses it as code. Placeholders cannot replace table or column names, so check those against an allow-list.
+  whyWrong:
+    "0": f-strings do no escaping at all.
+    "1": LIKE changes how the text is compared, not whether it is treated as SQL.
+    "3": That changes how many rows you read, not the injection.
+- id: isolation-levels
+  question: In PostgreSQL, what is the default transaction isolation level, and what does it mean for two SELECT statements in one transaction?
+  options:
+  - Serializable, so both see exactly the same data
+  - Read Uncommitted, so they may see uncommitted data
+  - Repeatable Read, so they always match
+  - Read Committed, so each statement sees data committed before that statement began, and the two can differ
+  answer: 3
+  explanation: According to the PostgreSQL documentation, Read Committed is the default. Each statement gets a fresh snapshot. For a stable view across statements, use Repeatable Read or Serializable, and be ready to retry on a serialization failure.
+  whyWrong:
+    "0": Serializable is available but is not the default.
+    "1": PostgreSQL treats Read Uncommitted like Read Committed, so dirty reads cannot happen.
+    "2": Repeatable Read is a choice you make, not the default.
+- id: index-function
+  question: An index exists on users(email). Why might WHERE lower(email) = 'ann@example.org' still scan the whole table?
+  options:
+  - The index only matches the stored column value, not lower(email). An index on lower(email) would fit
+  - Indexes only work for numbers
+  - lower is not allowed in WHERE
+  - Indexes are used only with ORDER BY
+  answer: 0
+  explanation: The index is sorted by the stored value, so a condition on a function of the column cannot use it. PostgreSQL supports an expression index, CREATE INDEX ON users (lower(email)). SQLite supports expression indexes too. In SQLite I saw SCAN for this query with a plain index.
+  whyWrong:
+    "1": B-tree indexes work on text, dates and many other types.
+    "2": Functions are allowed in WHERE. They just change what the index can do.
+    "3": An index helps with equality and range tests as well as ordering.
+- id: point-in-time-join
+  question: You build a feature "number of logins" for each user to predict churn at label time label_ts. Which join is safe?
+  options:
+  - Join all events for the user, whenever they happened
+  - Join only events with ts < label_ts, so the feature uses nothing from the future
+  - Join events with ts <= the end of the month after label_ts
+  - Join the label to the latest feature row in the table
+  answer: 1
+  explanation: A feature must be computed with only what was known at label time. Events after label_ts can leak the answer, for example a cancel event. Put the time condition in the join (ON ... AND e.ts < l.label_ts). The planned quest Data leakage and splits goes deeper.
+  whyWrong:
+    "0": Future events can reveal the label, so the model looks better than it will in real use.
+    "2": That window still includes the future.
+    "3": The latest row is usually newer than label_ts, which is a leak.
+- id: predict-integer-division
+  kind: predict-output
+  question: In both PostgreSQL and SQLite, -7 / 2 on integers gives -3 (it truncates toward zero). This Python shows the difference from //. What does it print?
+  code: |
+    import math
+
+    print(math.trunc(-7 / 2), -7 // 2)
+  options:
+  - -4 -3
+  - -3 -3
+  - -3 -4
+  - -4 -4
+  answer: 2
+  explanation: math.trunc cuts toward zero, like SQL integer division, so -3. Python's // floors toward minus infinity, so -4. In SQL, write 7 / 2.0 or cast one side when you want a fraction.
+  whyWrong:
+    "0": The two are swapped. Truncation gives -3 and flooring gives -4.
+    "1": Python's // floors, so -7 // 2 is -4.
+    "3": Truncation toward zero gives -3, not -4.
+- id: pgvector-operator
+  question: With the pgvector extension, ORDER BY embedding <=> query_vector LIMIT 5 does what?
+  options:
+  - Returns the 5 vectors with the largest cosine distance
+  - Returns the 5 rows with the smallest L2 distance
+  - Returns the 5 rows with the smallest inner product
+  - Returns the 5 rows with the smallest cosine distance, so the most similar by angle
+  answer: 3
+  explanation: The pgvector README lists <=> as cosine distance, and ascending order puts the smallest distance first. Searches are exact unless you add an approximate index such as HNSW or IVFFlat, which trade some recall for speed.
+  whyWrong:
+    "0": Ascending order puts the smallest distance first, not the largest.
+    "1": L2 (Euclidean) distance uses the operator <->.
+    "2": The inner-product operator <#> returns the negative inner product, and <=> is not the inner product.
+- id: atomicity
+  question: A transfer subtracts money from account A and adds it to account B inside one transaction. The second UPDATE fails. What does atomicity give you?
+  options:
+  - The whole transaction can be rolled back, so A is not left short
+  - The first UPDATE stays, so you can repair it later
+  - The database retries the second UPDATE forever
+  - Other sessions see A's new balance at once
+  answer: 0
+  explanation: Atomic means all or nothing. After ROLLBACK (or an error that aborts the transaction), neither change is kept. In my SQLite test a CHECK failure on the second UPDATE left balances unchanged after ROLLBACK.
+  whyWrong:
+    "1": Keeping only part of a transaction is what atomicity prevents.
+    "2": The database does not retry on its own. Your application decides.
+    "3": Uncommitted changes are not visible to other sessions at Read Committed or stricter levels in PostgreSQL.

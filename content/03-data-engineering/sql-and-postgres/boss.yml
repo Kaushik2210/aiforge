@@ -1,0 +1,20 @@
+id: sql-and-postgres-boss
+passMark: 0.8
+timeLimitSeconds: 1500
+quizItems:
+  - where-null
+  - predict-three-valued
+  - not-in-null
+  - left-join-where
+  - predict-join-explosion
+  - spot-bug-aggregate-in-where
+  - predict-rank-ties
+  - window-in-where
+  - spot-bug-injection
+  - point-in-time-join
+challenges:
+  - null-safe-queries
+  - windows-and-ctes
+interleaveFrom:
+  - pandas-and-data-cleaning
+  - numpy-and-vectorization

@@ -1,0 +1,626 @@
+---
+id: sql-and-postgres
+title: SQL and PostgreSQL
+realm: 3
+zone: Data foundations
+prerequisites: []
+estimatedMinutes: 170
+verifiedOn: 2026-12-09
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "A relational table is a set of rows with the same typed columns. A primary key identifies a row, and a foreign key points at a key in another table. SQL describes the result you want, and the database decides how to compute it."
+  - "NULL means unknown, so a comparison with NULL is unknown, not true or false. WHERE and JOIN ON keep only rows where the test is true. This is why col <> 'x' drops NULL rows, NOT IN with a NULL in the list returns nothing, and aggregates skip NULL."
+  - "A query runs logically as FROM and JOIN, WHERE, GROUP BY, HAVING, window functions, SELECT, ORDER BY, LIMIT. WHERE filters rows, HAVING filters groups, and a window function keeps every row. A join gives one row per matching pair, so repeated keys multiply rows."
+  - "Constraints, transactions and indexes are how a database keeps data correct and fast. A transaction is all or nothing, an isolation level decides what concurrent transactions can see, and an index trades slower writes for faster reads."
+  - "Never build SQL by pasting user text into a string. Pass values as parameters. For machine learning tables, join features with a time condition so that nothing from after the label time leaks in."
+coreComplexity:
+  - "Without an index a filter reads every row, O(n). A B-tree index finds one key in about O(log n) steps. It costs extra disk space and extra work on every insert, update and delete."
+  - "A hash join costs about O(n + m + r), where r is the number of output rows. A key that appears a times on the left and b times on the right produces a * b rows, so r can approach n * m."
+  - "GROUP BY, DISTINCT, UNION and ORDER BY need hashing or sorting, so expect roughly O(n) with hashing or O(n log n) with sorting. These are the textbook costs, not a promise about every plan. EXPLAIN shows what the planner really chose."
+  - "A window function with PARTITION BY and ORDER BY sorts within partitions, so expect about O(n log n) overall. Computing a rank for every row is far cheaper than a correlated subquery that rescans the table for each row, which can reach O(n^2)."
+  - "Exact vector search compares the query with every stored vector, O(n * d) for n vectors of d dimensions. Approximate indexes such as HNSW and IVFFlat answer faster by giving up some recall."
+explainItBack:
+  prompt: "In 4 to 6 sentences, explain to a friend why a LEFT JOIN followed by WHERE t.cost > 100 can lose rows, and why SELECT name FROM customers WHERE id NOT IN (SELECT customer_id FROM orders) can return nothing. Use the words NULL and unknown, and say how you would rewrite each query."
+  rubric:
+    - "Explains that NULL means unknown, so a comparison involving it is unknown and WHERE keeps only rows where the condition is true."
+    - "Says that unmatched LEFT JOIN rows have NULL in the right columns, so the WHERE test drops them, and fixes it by moving the condition into ON."
+    - "Says that one NULL in a NOT IN list makes the test unknown for every other value, and rewrites it with NOT EXISTS or by removing NULLs from the subquery."
+miniGame: none-yet
+bossId: sql-and-postgres-boss
+---
+
+# SQL and PostgreSQL
+
+> **Realm 3, Data Engineering.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "Arrays are tidy. Tables are where the whole company keeps
+> its memory," Mira says. "Learn to ask the table a clear question, and learn
+> what it does when it does not know the answer."
+
+[NumPy and vectorization](/quests/numpy-and-vectorization/) and
+[pandas and data cleaning](/quests/pandas-and-data-cleaning/) work on data that
+fits in your computer's memory. Most real data lives in a **database**, and the
+language for asking it questions is **SQL**. This quest teaches SQL with
+PostgreSQL as the target, and it ends with the parts that matter for machine
+learning work.
+
+<Callout type="note" title="Decision: SQLite runs here, PostgreSQL is what you learn">
+**The browser runner can run SQL.** I probed it before writing the challenges:
+the Pyodide used by this site's runner (Python 3.14.2) imports Python's
+`sqlite3` with no extra loading and reports SQLite **3.39.0**. So both
+challenges are real SQL. Your file holds SQL strings, and the tests run them on
+an in-memory SQLite database with `sqlite3`. I checked every expected value on
+SQLite 3.50.4 in ordinary Python as well.
+
+**PostgreSQL itself is not available in the browser, and I did not have it
+installed on my computer.** Every PostgreSQL-specific statement, output and
+behaviour below is taken from the official PostgreSQL documentation (version 19
+pages, read on 2026-12-09), and is marked *PostgreSQL, from the docs, not
+executed*. Everything marked *SQLite, executed* I ran myself.
+The two engines agree on the core of SQL. The differences you must know are in a
+table in the L3 section.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**A database table is a very strict spreadsheet that keeps its promises.**
+
+A table has named columns, and each column has a type. Each row is one fact. A
+**primary key** is a column (or a set of columns) that identifies a row, and it
+is never repeated and never empty. A **foreign key** is a column that holds the
+key of a row in another table. That is how data is split into pieces without
+losing the connections.
+
+Here is a tiny world, used through the whole lesson. Two tables: cities, and
+trips to them.
+
+```sql
+-- SQLite, executed (checked on SQLite 3.50.4)
+CREATE TABLE city (id INTEGER PRIMARY KEY, name TEXT NOT NULL, country TEXT);
+CREATE TABLE trip (id INTEGER PRIMARY KEY, city_id INTEGER REFERENCES city(id),
+                   days INTEGER, cost INTEGER);
+INSERT INTO city VALUES (1,'Oslo','NO'),(2,'Pune','IN'),(3,'Lima',NULL),(4,'Kyiv','UA');
+INSERT INTO trip VALUES (1,1,3,300),(2,1,2,150),(3,2,5,200),(4,NULL,1,50),(5,3,NULL,80);
+```
+
+Lima has no known country (NULL). Trip 4 has no city. Trip 5 has no number of
+days. We will keep running into these holes.
+
+**SQL is declarative.** You say *what* you want. The database chooses *how*:
+which index to use, how to join, in what order.
+
+<Callout type="warn" title="Where the picture breaks">
+A spreadsheet row stays where you put it. A table has **no built-in row order**.
+Without `ORDER BY`, the order of a result is unspecified and can change after an
+update or when the plan changes. Also, a spreadsheet blank is just empty. A
+database `NULL` means *unknown*, and it has its own logic. That is the next
+section.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### SELECT, WHERE, ORDER BY, LIMIT
+
+```sql
+-- SQLite, executed
+SELECT name FROM city WHERE country <> 'NO' ORDER BY name;
+-- [('Kyiv',), ('Pune',)]        Lima is missing. Why? See the next section.
+
+SELECT name FROM city ORDER BY name LIMIT 2;
+-- [('Kyiv',), ('Lima',)]
+```
+
+A query runs **logically** in this order, even though you write `SELECT` first:
+
+1. `FROM` and `JOIN`: build the rows.
+2. `WHERE`: keep rows where the test is true.
+3. `GROUP BY` and aggregates: make groups.
+4. `HAVING`: keep groups where the test is true.
+5. Window functions.
+6. `SELECT`: choose and name the output columns.
+7. `ORDER BY`, then `LIMIT`.
+
+This order explains many errors. `WHERE` cannot use a `SELECT` alias or an
+aggregate, because neither exists yet. `ORDER BY` can use an alias, because it
+runs after `SELECT`.
+
+### NULL and three-valued logic
+
+`NULL` means *unknown*. A test can be **true**, **false** or **unknown**.
+`WHERE` and `JOIN ... ON` keep only rows where the test is **true**.
+
+```sql
+-- SQLite, executed
+SELECT NULL = NULL, NULL IS NULL, NULL OR 1, NULL AND 0, NULL AND 1, NOT NULL,
+       1 NOT IN (2, NULL), 1 IN (1, NULL);
+-- (None, 1, 1, 0, None, None, None, 1)
+```
+
+Read it with `None` as *unknown*: `NULL = NULL` is unknown, so you test with
+`IS NULL`. `NULL OR 1` is true, because one true is enough. `NULL AND 0` is
+false, because one false is enough. Everything else with unknown stays unknown.
+The last two show the traps: `1 NOT IN (2, NULL)` is unknown, because the list
+might hide a 1.
+
+Two traps come straight from this:
+
+```sql
+-- SQLite, executed
+-- Trap 1: <> drops NULL rows. Lima is gone.
+SELECT name FROM city WHERE country <> 'NO';      -- Pune, Kyiv
+-- Fix: say what you want for NULL.
+SELECT name FROM city WHERE country IS NULL OR country <> 'NO';   -- Pune, Lima, Kyiv
+
+-- Trap 2: NOT IN with a NULL in the list returns nothing.
+SELECT name FROM city WHERE id NOT IN (SELECT city_id FROM trip);   -- []
+-- Fix: NOT EXISTS.
+SELECT name FROM city c
+WHERE NOT EXISTS (SELECT 1 FROM trip t WHERE t.city_id = c.id);     -- [('Kyiv',)]
+```
+
+*PostgreSQL, from the docs:* the PostgreSQL documentation sorts NULL as larger
+than every value, so `ORDER BY x` puts NULLs **last** and `ORDER BY x DESC` puts
+them **first**, and `NULLS FIRST` or `NULLS LAST` overrides it. SQLite sorts
+NULLs **first** in ascending order (I saw Lima first in
+`ORDER BY country`). PostgreSQL also has `IS DISTINCT FROM` for a NULL-safe
+"not equal" (standard SQL). SQLite added `IS DISTINCT FROM` and `IS NOT DISTINCT FROM` in
+3.39.0, per its release notes, so the runner has them.
+
+### Aggregates, GROUP BY and HAVING
+
+```sql
+-- SQLite, executed
+SELECT COUNT(*), COUNT(days), SUM(days), AVG(days), MAX(cost) FROM trip;
+-- (5, 4, 11, 2.75, 300)       COUNT(*) counts rows. The others skip the NULL.
+
+SELECT SUM(days), COUNT(days) FROM trip WHERE cost > 1000;
+-- (None, 0)                   a sum over nothing is NULL, not 0
+
+SELECT city_id, COUNT(*), SUM(cost) FROM trip GROUP BY city_id ORDER BY city_id;
+-- [(None, 1, 50), (1, 2, 450), (2, 1, 200), (3, 1, 80)]
+
+SELECT city_id, SUM(cost) AS s FROM trip GROUP BY city_id
+HAVING SUM(cost) > 100 ORDER BY city_id;
+-- [(1, 450), (2, 200)]
+```
+
+`COUNT(*)` counts rows. `COUNT(col)`, `SUM`, `AVG`, `MIN` and `MAX` skip NULL.
+`GROUP BY` puts all NULL keys in **one group** (the first group above), while
+pandas drops them by default. `WHERE` filters rows *before* grouping, and
+`HAVING` filters groups *after*. Use `COALESCE(SUM(x), 0)` when you want 0
+instead of NULL.
+
+### Joins
+
+```sql
+-- SQLite, executed
+SELECT c.name, t.cost FROM city c JOIN trip t ON t.city_id = c.id ORDER BY t.id;
+-- [('Oslo', 300), ('Oslo', 150), ('Pune', 200), ('Lima', 80)]      inner join
+
+SELECT c.name, t.cost FROM city c LEFT JOIN trip t ON t.city_id = c.id ORDER BY c.id, t.id;
+-- [('Oslo', 300), ('Oslo', 150), ('Pune', 200), ('Lima', 80), ('Kyiv', None)]
+```
+
+An **inner join** keeps matching pairs. A **left join** also keeps every left
+row, with NULL on the right when nothing matches. Kyiv has no trips, so it shows
+`None`. Trip 4 has no city, so an inner join drops it.
+
+The most common left-join bug is a `WHERE` on the right table:
+
+```sql
+-- SQLite, executed
+SELECT c.name, t.cost FROM city c LEFT JOIN trip t ON t.city_id = c.id
+WHERE t.cost > 100 ORDER BY c.id, t.id;
+-- [('Oslo', 300), ('Oslo', 150), ('Pune', 200)]       Lima and Kyiv vanished
+
+SELECT c.name, t.cost FROM city c LEFT JOIN trip t ON t.city_id = c.id AND t.cost > 100
+ORDER BY c.id, t.id;
+-- [('Oslo', 300), ('Oslo', 150), ('Pune', 200), ('Lima', None), ('Kyiv', None)]
+```
+
+The unmatched rows have NULL cost, so `NULL > 100` is unknown and `WHERE` removes
+them. Put the condition in `ON` to keep them.
+
+**Many-to-many rows multiply.** I made table `a` with keys 1, 1, 2 and table `b`
+with keys 1, 1, 1, 3. Key 1 appears 2 times on the left and 3 times on the right.
+
+```sql
+-- SQLite, executed
+SELECT COUNT(*) FROM a JOIN b ON a.k = b.k;     -- (6,)    2 * 3 pairs, while a has 3 rows
+```
+
+If you then `SUM` a column from `a`, the key-1 rows are counted 3 times each.
+Check row counts before and after a join, and aggregate the "many" side first.
+
+<Step prompt="Orders (1,000 rows) join to payments, and an order can have 2 payments. You sum order.total after the join. Is the sum right?">
+No. An order with 2 payments appears twice, so its total is counted twice. Sum
+the payments per order first (a CTE with GROUP BY order_id), then join, or sum
+the payment amounts instead.
+</Step>
+
+### Subqueries, CTEs and set operations
+
+A **CTE** (common table expression) is a named query introduced with `WITH`.
+
+```sql
+-- SQLite, executed
+WITH per_city AS (
+  SELECT city_id, SUM(cost) AS total FROM trip WHERE city_id IS NOT NULL GROUP BY city_id
+)
+SELECT c.name, p.total FROM per_city p JOIN city c ON c.id = p.city_id ORDER BY p.total DESC;
+-- [('Oslo', 450), ('Pune', 200), ('Lima', 80)]
+```
+
+*PostgreSQL, from the docs:* a CTE is normally evaluated once per run of the
+parent query. A simple, side-effect-free CTE used once may be merged into the
+parent. `AS MATERIALIZED` and `AS NOT MATERIALIZED` force either way. `WITH
+RECURSIVE` lets a CTE refer to itself, which is used for trees and graphs. A
+data-modifying statement (INSERT, UPDATE or DELETE with RETURNING) can also be
+placed in `WITH`.
+
+Set operations combine two results with the same columns. I used a table `s`
+holding 10, 10, 7, 7, 3:
+
+```sql
+-- SQLite, executed
+SELECT v FROM s UNION SELECT 7;       -- 3, 7, 10          duplicates removed
+SELECT v FROM s UNION ALL SELECT 7;   -- 3, 7, 7, 7, 10, 10 every row kept (faster)
+SELECT v FROM s EXCEPT SELECT 7;      -- 3, 10             in the first, not in the second
+SELECT v FROM s INTERSECT SELECT 7;   -- 7                 in both
+```
+
+Set operations treat NULLs as equal to each other (the SQLite NULL page says so
+for `UNION` and `DISTINCT`), unlike `=`.
+
+### Window functions
+
+A **window function** computes a value for each row using related rows, but
+unlike `GROUP BY` it does not collapse them.
+
+```sql
+-- SQLite, executed
+SELECT v, ROW_NUMBER() OVER (ORDER BY v DESC) AS rn,
+          RANK()       OVER (ORDER BY v DESC) AS rk,
+          DENSE_RANK() OVER (ORDER BY v DESC) AS dr
+FROM s;
+-- [(10, 1, 1, 1), (10, 2, 1, 1), (7, 3, 3, 2), (7, 4, 3, 2), (3, 5, 5, 3)]
+```
+
+`ROW_NUMBER` never repeats. `RANK` gives ties the same number and then skips.
+`DENSE_RANK` gives ties the same number and skips none. `LAG(x)` and `LEAD(x)`
+read the previous or next row of the window.
+
+```sql
+-- SQLite, executed
+SELECT id, cost, SUM(cost) OVER (ORDER BY id) AS running FROM trip ORDER BY id;
+-- running: 300, 450, 650, 700, 780
+```
+
+With `ORDER BY` in the window, the default **frame** runs from the start of the
+partition to the current row **and all its peers** (rows tied on the ORDER BY).
+So two rows with the same sort value show the same running total. Both the
+PostgreSQL and SQLite pages say this. `PARTITION BY` restarts the calculation
+for each group. A window function is computed after `WHERE`, so it cannot be
+used in `WHERE`. Put it in a CTE and filter outside, as challenge 2 asks.
+
+### INSERT, UPDATE, DELETE and RETURNING
+
+```sql
+-- SQLite, executed (RETURNING needs SQLite 3.35 or newer; the runner has 3.39)
+INSERT INTO s VALUES (99) RETURNING v;         -- [(99,)]
+UPDATE s SET v = v + 1 WHERE v = 99 RETURNING v;   -- [(100,)]
+DELETE FROM s WHERE v = 100 RETURNING v;       -- [(100,)]
+```
+
+*PostgreSQL, from the docs:* `RETURNING` works on `INSERT`, `UPDATE` and `DELETE`,
+and on `MERGE` from PostgreSQL 17 (the 15 and 16 docs say `MERGE` has no `RETURNING`). It is handy for getting a generated id, as in
+`INSERT INTO users (firstname, lastname) VALUES ('Joe', 'Cool') RETURNING id;`.
+Always put a `WHERE` on an `UPDATE` or `DELETE`, and try it as a `SELECT` first.
+
+### Constraints and foreign keys
+
+Constraints keep bad data out at the door: `PRIMARY KEY`, `UNIQUE`, `NOT NULL`,
+`CHECK` and `FOREIGN KEY`.
+
+```sql
+-- SQLite, executed
+CREATE TABLE u (id INTEGER PRIMARY KEY, email TEXT UNIQUE, age INTEGER CHECK (age >= 0));
+INSERT INTO u VALUES (1, NULL, 5);
+INSERT INTO u VALUES (2, NULL, 6);        -- fine: NULLs count as distinct in UNIQUE
+INSERT INTO u VALUES (3, 'a', -1);        -- IntegrityError: CHECK constraint failed: age >= 0
+```
+
+Two honest cautions. First, a `CHECK` passes when its expression is true **or
+NULL** (PostgreSQL docs), so add `NOT NULL` if NULL must be refused. Second,
+**SQLite does not enforce foreign keys unless you run `PRAGMA foreign_keys = ON`**
+on the connection (outside a transaction). In my test, with it off, inserting a
+trip for city 77 worked. With it on, the same insert failed with `FOREIGN KEY
+constraint failed`. PostgreSQL always enforces them. *From the docs:*
+PostgreSQL does not index the referencing column automatically, a foreign key
+value of NULL skips the check, and `ON DELETE` can be `NO ACTION`, `RESTRICT`,
+`CASCADE`, `SET NULL` or `SET DEFAULT`.
+
+### Normalisation at a glance
+
+**Normalising** means storing each fact once. If every order row repeats the
+customer's name and city, a change of city has to be made in many places, and
+one can be missed. Instead, keep a `customers` table and an `orders` table with a
+`customer_id`. Codd's 1970 paper proposed relations, keys and the independence of
+programs from how data is stored (published in Communications of the ACM, volume 13, number 6, June 1970;
+citation checked against Crossref). Splitting
+tables costs you joins. Analytical tables are sometimes **denormalised** (wide,
+with repeated values) on purpose, to avoid those joins when reading a lot.
+
+### Indexes and EXPLAIN: why a query is slow
+
+An **index** is a sorted structure (usually a B-tree) that lets the database find
+rows without reading the whole table. The cost is extra disk space and extra
+work on every write.
+
+```sql
+-- SQLite, executed (1,000 rows in table big)
+EXPLAIN QUERY PLAN SELECT * FROM big WHERE email = 'u5@x.org';
+-- SCAN big
+CREATE INDEX big_email ON big(email);
+EXPLAIN QUERY PLAN SELECT * FROM big WHERE email = 'u5@x.org';
+-- SEARCH big USING COVERING INDEX big_email (email=?)   (my table had only id and email;
+--   with more columns SQLite prints USING INDEX instead)
+EXPLAIN QUERY PLAN SELECT * FROM big WHERE lower(email) = 'u5@x.org';
+-- SCAN big        a function of the column cannot use the plain index
+EXPLAIN QUERY PLAN SELECT * FROM big WHERE email LIKE '%5@x.org';
+-- SCAN big        a leading wildcard cannot use it either
+```
+
+*PostgreSQL, from the docs, not executed:* `EXPLAIN` shows the plan as a tree.
+Each node has `cost=startup..total`, `rows` (the estimated number of rows) and
+`width`. The docs' example is
+`Seq Scan on tenk1 (cost=0.00..445.00 rows=10000 width=244)`. `EXPLAIN
+ANALYZE` actually **runs** the query and adds real time and row counts. The docs
+warn that an `UPDATE` really happens, so wrap it in `BEGIN; ... ROLLBACK;`. The
+planner may skip an index on purpose: a tiny table, or a condition that matches
+a large share of rows, makes a sequential scan cheaper. The estimates come from
+statistics gathered by `ANALYZE`, so a big gap between estimated and actual rows
+is a clue that the statistics are stale. "Use The Index, Luke" explains the
+anatomy of indexes and the traps (functions on columns, wildcards, join order)
+in depth, for several databases.
+
+### Transactions, ACID and isolation
+
+A **transaction** groups statements so they all succeed or all fail. **ACID**:
+**A**tomic (all or nothing), **C**onsistent (constraints hold), **I**solated
+(concurrent transactions do not see half-done work) and **D**urable (committed
+data survives a crash).
+
+```sql
+-- SQLite, executed: move 150 from account 1 (balance 100) to account 2
+BEGIN;
+UPDATE acct SET bal = bal + 150 WHERE id = 2;
+UPDATE acct SET bal = bal - 150 WHERE id = 1;   -- CHECK (bal >= 0) fails
+ROLLBACK;
+SELECT id, bal FROM acct ORDER BY id;           -- [(1, 100), (2, 0)]  nothing changed
+```
+
+*PostgreSQL, from the docs, not executed:* PostgreSQL accepts four isolation
+levels but behaves as three, because **Read Uncommitted acts as Read
+Committed**. The default is **Read Committed**: each statement sees data
+committed before *it* began, so two `SELECT`s in one transaction can differ.
+**Repeatable Read** keeps one snapshot for the whole transaction, and an update
+that collides with a concurrent change fails with "could not serialize access
+due to concurrent update". **Serializable** also detects patterns that no
+one-at-a-time order could produce. Both higher levels can raise errors with
+SQLSTATE `40001`, so your application must be ready to **retry the whole
+transaction**.
+
+### SQL injection and parameters
+
+```python
+# SQLite, executed (Python's sqlite3, table users has ann and bob)
+name = "' OR '1'='1"
+conn.execute("SELECT name FROM users WHERE name = '" + name + "'").fetchall()
+# [('ann',), ('bob',)]     the user's text became part of the SQL
+conn.execute("SELECT name FROM users WHERE name = ?", (name,)).fetchall()
+# []                        the value is data, never code
+```
+
+OWASP's prevention sheet gives the defences: **parameterised queries** for
+values, an **allow-list** for things that cannot be parameters (table names,
+column names, `ASC` or `DESC`), and a database account with **least privilege**.
+A parameter does not decide *who may see which rows*, so authorisation is a
+separate job.
+
+---
+
+## L3. Build it
+
+Two challenges. In both, your file holds SQL strings and the tests run them on
+an in-memory SQLite database. They use the two tables `customers` and `orders`
+(`customer_id` and `amount` can be NULL, and an order can point at a customer
+that does not exist).
+
+1. **`null-safe-queries`**. Write `NOT_IN_PUNE`, `NEVER_ORDERED`,
+   `CITY_REVENUE` and `RANKED_BY_SPEND`. Each one has a NULL trap from the
+   section above: `<>` and NULL, `NOT IN` with a NULL, `COUNT(*)` versus
+   `COUNT(col)` and an empty `SUM`, and a `LEFT JOIN` whose condition must live
+   in `ON`.
+2. **`windows-and-ctes`**. Write `LATEST_ORDER`, `SPEND_RANK`, `RUNNING_TOTAL`
+   and `MONTH_CHANGE`, using `ROW_NUMBER`, `RANK`, a running `SUM` that shares a
+   total between tied dates, and `LAG` over months.
+
+How the tests judge you: they run your SQL on a hand-made database with answers
+I worked out, and then on hundreds of random small databases (including empty
+tables, NULLs and ties) and compare with a short plain-Python reference. Queries
+without `ORDER BY` are compared as sets of rows. Column names are ignored, but
+the order of columns matters. Each string must be one read-only `SELECT` (or
+`WITH`).
+
+### What differs between SQLite (the challenges) and PostgreSQL (the lesson)
+
+| Topic | SQLite | PostgreSQL (from the docs) |
+|---|---|---|
+| Column types | Dynamic: the value has the type, and the column's declared type is a preference. Ordinary tables accept a mismatched type, and `STRICT` tables (3.37.0 and newer) enforce types | Strict types, and a wrong type is an error |
+| Boolean | No separate boolean type, true and false are the integers 1 and 0 | A real `boolean` type |
+| NULL ordering | NULLs sort first in ascending order (my test) | NULLs sort as largest: last for `ASC`, first for `DESC`, with `NULLS FIRST` and `NULLS LAST` |
+| Text join | `'a' \|\| NULL` is NULL (my test) | `\|\|` with NULL gives NULL, while `concat()` ignores NULL arguments |
+| Integer division | `7/2` is 3, and `-7/2` is -3 (my test) | Integer division truncates toward zero, `5 / 2` is 2 |
+| `LIKE` | Case-insensitive for ASCII letters by default (`'ABC' LIKE 'abc'` was 1 in my test) | Case-sensitive, and `ILIKE` is the case-insensitive form |
+| `RETURNING` | Yes in 3.35 and newer | Yes, on INSERT, UPDATE and DELETE (and on MERGE from 17) |
+| Window functions, CTEs | Window functions since 3.25.0. CTEs supported | Both supported, with more options (for example `DISTINCT ON`) |
+| Date functions | Dates are text, numbers or Julian days, handled by functions such as `date()` and `substr` | Real `date`, `timestamp` and `timestamptz` types with operators and `date_trunc` |
+| Foreign keys | Off unless `PRAGMA foreign_keys = ON` | Always enforced |
+| Concurrency | One writer at a time on a database file | Many concurrent writers with MVCC and isolation levels |
+
+The PostgreSQL column comes from documentation pages I read, not from running
+it. The `boolean` and `DISTINCT ON` rows I checked against the PostgreSQL docs on
+2026-12-09. The rows on date types and concurrency are from general knowledge and
+not from a page I read this session, so check them (TODO-VERIFY).
+
+---
+
+## L4. Production reality
+
+### Migrations
+
+A **migration** is a versioned script that changes the schema, kept in the
+repository and run in order on every environment. Never edit a production
+schema by hand. Write migrations so they are safe on a live table. For example,
+PostgreSQL's plain `CREATE INDEX` blocks writes for the whole build, while
+`CREATE INDEX CONCURRENTLY` does not block writes, takes longer, cannot run
+inside a transaction block, and can leave an `INVALID` index if it fails (docs).
+Adding a column in several small, compatible steps beats one big breaking change.
+
+### Backups
+
+A logical dump (`pg_dump`) is a snapshot of SQL-level data. **Continuous
+archiving** combines a base backup with a series of archived WAL files, and it
+allows **point-in-time recovery** to a moment you choose. The PostgreSQL docs
+tell you to set up and *test* your archiving procedure before relying on it. A
+backup you have never restored is a hope, not a backup.
+
+### Connections and pooling
+
+Each PostgreSQL connection costs resources, so applications use a **pool**.
+PgBouncer is a lightweight pooler with session, transaction and statement modes.
+In **transaction pooling** a server connection is yours only during one
+transaction, so features that rely on session state break: `SET`, `LISTEN`,
+session-level advisory locks and SQL-level `PREPARE` (PgBouncer features page).
+
+### Long transactions
+
+PostgreSQL keeps old row versions while any open transaction might still see
+them. `VACUUM` removes dead versions, and a long-open transaction holds that
+cleanup back (the docs derive this from the MVCC rules, and tell you to end
+long-running transactions when wraparound is near). Locks held by a transaction
+stay until it ends. Keep transactions short: never wait for a person, a network
+call or a slow job in the middle of one. Look for sessions `idle in transaction`
+in `pg_stat_activity`.
+
+### N+1 queries
+
+The N+1 pattern is one query to get N rows, then one more query for each row.
+It looks fine on 10 rows and is slow on 10,000, because each trip to the
+database has fixed overhead. Fetch the related rows with one `JOIN`, or with one
+query using `WHERE id = ANY(...)`. "Use The Index, Luke" has a section on this
+nested-loop problem. Your ORM's query log will show it.
+
+### Least privilege and never `SELECT *`
+
+Give the application a role that can do only what it needs: read on some tables,
+write on others, no `DROP`. If a bug or an injection happens, the damage stays
+small. In application code, **list the columns** instead of `SELECT *`: a new,
+renamed or reordered column then cannot silently change what your code receives,
+and you do not drag unused (or sensitive) columns over the network.
+
+### Reading EXPLAIN ANALYZE
+
+Read the plan from the innermost, most indented node outward. For each node
+compare estimated `rows` with `actual rows`. Multiply the per-loop numbers by
+`loops`. A large mismatch suggests stale statistics (run `ANALYZE`) or a
+condition the planner cannot estimate. Check for a sequential scan on a large
+table where you expected an index, and ask whether the condition is written so an
+index can match it (no function on the column, no leading wildcard). Remember:
+`EXPLAIN ANALYZE` runs the statement. Test it on a copy of realistic data, since
+a plan on 1,000 rows says little about 100 million.
+
+### SQL for machine learning data work
+
+**Feature tables.** A training table has one row per *example* (for example a
+user at a moment) with feature columns and a label. SQL is good at building it:
+joins for context, `GROUP BY` for counts and sums, window functions for "last
+value" and "change since last month".
+
+**Point-in-time correct joins.** A feature must use only what was known at the
+**label time**. Here is the wrong and right way, on a toy table of labels and
+events:
+
+```sql
+-- SQLite, executed. labels: user 1 (churned) and user 2 at 2026-03-01.
+-- events: user 1 on 02-10, 02-20 and a 'cancel' on 03-05; user 2 on 02-15 and 03-02.
+-- Wrong: counts every event, including ones after the label time.
+SELECT l.user_id, COUNT(e.ts) FROM labels l
+LEFT JOIN events e ON e.user_id = l.user_id GROUP BY l.user_id;
+-- [(1, 3), (2, 2)]
+-- Right: the time test is in the join condition.
+SELECT l.user_id, COUNT(e.ts) FROM labels l
+LEFT JOIN events e ON e.user_id = l.user_id AND e.ts < l.label_ts GROUP BY l.user_id;
+-- [(1, 2), (2, 1)]
+```
+
+The wrong version let the cancel event of user 1 leak into the feature. The
+planned quest *Data leakage and splits* teaches splits, leakage tests and
+time-based validation in depth, so this lesson stops at the SQL part. Two more
+habits: state the window of each aggregate (such as the last 30 days), and
+never join to a table of *current* status when the label is historical.
+
+**pgvector at a glance.** *From the pgvector README, not executed:* the
+extension adds a `vector(n)` column type for embeddings (stored as 4-byte floats,
+up to 16,000 dimensions, and up to 2,000 dimensions for an indexed `vector`).
+Distance operators: `<->` for L2 distance, `<=>` for cosine distance, `<#>` for
+negative inner product. Searches are exact unless you add an approximate index:
+**HNSW** (better speed and recall, slower to build, more memory) or **IVFFlat**
+(faster to build, lower query quality). A query looks like
+`SELECT id FROM items ORDER BY embedding <=> '[1,2,3]' LIMIT 5;`. What an
+embedding is, and how to choose and evaluate a vector store, belongs to the
+later embeddings realm. I give only the map here. I checked these limits on the README on 2026-12-09. They can change, so check
+them again before depending on them.
+
+---
+
+## L5. Frontier
+
+A map, not a manual. Check current documentation before you depend on a detail.
+
+**Columnar and analytical engines.** PostgreSQL and SQLite store whole rows
+together, which suits many small reads and writes. Analytical queries read a few
+columns of many rows, and **columnar** engines store each column together so
+they can read less and process batches of values at once. DuckDB's own site
+describes an in-process, columnar-vectorized analytical database, and says its
+Python package can query pandas data without copying it first. Warehouses such as
+BigQuery, Snowflake and Redshift apply the same idea at larger scale (I did not
+read their documentation for this lesson, so treat the list as pointers).
+
+**SQL on object storage.** DuckDB's Parquet page says it can query Parquet files
+directly, reading only the needed columns (projection pushdown) and applying
+filters while scanning (filter pushdown), and its example reads a file over
+HTTPS. Whether and how a given engine reads files in cloud object storage such as
+S3 depends on the engine and its extensions, so check its documentation
+(TODO-VERIFY).
+
+**Current versions.** PostgreSQL's versioning page lists PostgreSQL 19 as
+released on 2026-11-19, and 18, 17, 16 and 15 as still supported, each major
+version for five years. Features and defaults change between majors.
+
+Questions to carry forward: when should the model's data prep be SQL, and when
+pandas? What is the cost of one more system (a vector database, a warehouse)
+compared with one more extension on the database you already run?
+
+---
+
+## Game
+
+No mini-game yet for this quest. For practice, take any small table you are
+allowed to use and write down, before you run it, how many rows each of five
+queries should return. Then run them and explain every difference.

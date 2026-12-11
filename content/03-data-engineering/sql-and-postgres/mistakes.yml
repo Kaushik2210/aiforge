@@ -1,0 +1,39 @@
+- mistake: "Writing WHERE col <> 'x' and expecting rows with a NULL col to come back."
+  why: "NULL <> 'x' is unknown, and WHERE keeps only rows where the test is true, so those rows disappear without a warning."
+  detect: "For every nullable column in a filter, ask what should happen to NULL. Add IS NULL OR, or use IS DISTINCT FROM in PostgreSQL, and test with a NULL row."
+
+- mistake: "Using NOT IN with a subquery that can return NULL."
+  why: "One NULL in the list makes x NOT IN (...) unknown for every x that is not found, so the query returns no rows at all."
+  detect: "Prefer NOT EXISTS. When you see NOT IN (SELECT ...), check whether that column is nullable and test with a NULL row."
+
+- mistake: "Putting a condition on the right table in WHERE after a LEFT JOIN."
+  why: "Unmatched rows have NULL there, so the test is unknown and they are dropped. The query quietly becomes an inner join."
+  detect: "Compare row counts with and without the WHERE. Move conditions about the right table into the ON clause."
+
+- mistake: "Joining on a key that is not unique and then summing."
+  why: "Every matching pair becomes a row, so one order can be counted several times and totals grow."
+  detect: "Count rows before and after the join, and check uniqueness of the key with GROUP BY key HAVING COUNT(*) > 1. Aggregate the many-side first."
+
+- mistake: "Using SELECT * in application code."
+  why: "Adding, renaming or reordering a column changes what the code receives, and you pull and send columns you never use."
+  detect: "Search the code for SELECT *. List the columns you need, so a schema change fails loudly."
+
+- mistake: "Building SQL by gluing user text into a string."
+  why: "The text is parsed as SQL, so a crafted value can change the query, read other rows or delete data."
+  detect: "Search for f-strings, + and format calls that build SQL. Use placeholders for values and an allow-list for table, column and sort names."
+
+- mistake: "Using a window function in WHERE, or forgetting that the default window frame includes ties."
+  why: "WHERE runs before windows are computed, so it is an error. With ORDER BY in the window, tied rows share a running total, which can surprise you."
+  detect: "Compute the window in a CTE and filter outside it. Add a tie-breaker column to the window ORDER BY when you need row-by-row totals."
+
+- mistake: "Wrapping an indexed column in a function, such as WHERE lower(email) = ..., or searching with a leading wildcard."
+  why: "The index is sorted by the stored value, so the database cannot use it for a function of the column or a pattern that starts with %."
+  detect: "Run EXPLAIN. If you see a sequential scan on a large table, add an expression index or rewrite the condition."
+
+- mistake: "Leaving a transaction open while the application waits for a user or another service."
+  why: "Locks stay held, and old row versions cannot be cleaned up, so other work waits and the table can bloat."
+  detect: "Look at pg_stat_activity for sessions idle in transaction. Keep transactions short and do slow work outside them."
+
+- mistake: "Building a feature table by joining everything that is known today to old labels."
+  why: "Events after the label time carry information about the answer, so the model looks excellent in testing and fails in production."
+  detect: "Every feature join needs a time condition against the label time. Check that no feature column uses a timestamp later than the label."
