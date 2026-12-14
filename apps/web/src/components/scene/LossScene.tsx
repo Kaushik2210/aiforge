@@ -19,6 +19,8 @@ interface Props {
   onReady?: () => void;
   /** "hero" swings the camera round as the ball descends; "banner" holds a fixed wide view for a short strip. */
   framing?: "hero" | "banner";
+  /** Extra motion: a camera fly-in, a spark trail, ripples and a halo. Only when motion is allowed. */
+  effects?: boolean;
 }
 
 const SURFACE = 8; // the surface spans -4..4 on x and z
@@ -38,7 +40,7 @@ function token(name: string, fallback: string): string {
  * The picture is decoration: the page text says what it shows.
  */
 export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
-  { initialProgress = 1, parallax = false, onUnavailable, onReady, framing = "hero" },
+  { initialProgress = 1, parallax = false, onUnavailable, onReady, framing = "hero", effects = false },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -96,6 +98,9 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
           uDeep: { value: deepColor },
           uHigh: { value: highColor },
           uBase: { value: baseColor },
+          uBall: { value: new THREE.Vector3() },
+          uRipple: { value: 1 },
+          uHalo: { value: effects ? 1 : 0.45 },
         },
         vertexShader: /* glsl */ `
           varying float vH;
@@ -110,6 +115,7 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
         fragmentShader: /* glsl */ `
           uniform float uMin; uniform float uMax;
           uniform vec3 uLine; uniform vec3 uDeep; uniform vec3 uHigh; uniform vec3 uBase;
+          uniform vec3 uBall; uniform float uRipple; uniform float uHalo;
           varying float vH; varying vec3 vN; varying vec2 vXZ;
           float lines(float v, float scale) {
             float x = v * scale;
@@ -125,6 +131,11 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
             float light = 0.55 + 0.45 * clamp(dot(normalize(vN), normalize(vec3(0.3, 1.0, 0.4))), 0.0, 1.0);
             vec3 col = uBase * light * 0.9 + tint * 0.22 * (1.0 - t * 0.4);
             col = mix(col, mix(uLine, tint, 0.55), clamp(contour * 0.85 + grid, 0.0, 1.0));
+            // a ring that spreads out from the ball, and a soft halo under it
+            float d = distance(vXZ, uBall.xz);
+            float ring = exp(-pow((d - uRipple * 3.4) * 4.5, 2.0)) * (1.0 - uRipple);
+            float halo = exp(-d * d * 2.4) * uHalo;
+            col += mix(uLine, uDeep, 0.5) * (ring * (0.6 + contour) + halo * 0.35);
             gl_FragColor = vec4(col, edge * 0.97);
           }`,
       });
@@ -150,18 +161,65 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
       const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: ballColor, transparent: true, opacity: 0.9 }));
       scene.add(trail);
 
+      // --- sparks: a comet tail of glowing points behind the ball (effects only) ---
+      const SPARK_TAIL = 28;
+      const sparkPositions = new Float32Array(path.length * 3);
+      const sparkAge = new Float32Array(path.length).fill(1);
+      const sparkGeo = new THREE.BufferGeometry();
+      sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPositions, 3));
+      sparkGeo.setAttribute("aAge", new THREE.BufferAttribute(sparkAge, 1));
+      const sparkMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: { uColor: { value: ballColor.clone().lerp(new THREE.Color("#ffffff"), 0.35) }, uPx: { value: 1 } },
+        vertexShader: /* glsl */ `
+          attribute float aAge;
+          uniform float uPx;
+          varying float vA;
+          void main() {
+            vA = aAge;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = uPx * mix(26.0, 4.0, aAge) * (6.0 / max(-mv.z, 0.1));
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uColor;
+          varying float vA;
+          void main() {
+            float r = length(gl_PointCoord - 0.5);
+            float a = smoothstep(0.5, 0.0, r) * pow(1.0 - vA, 1.6);
+            if (a < 0.01) discard;
+            gl_FragColor = vec4(uColor, a);
+          }`,
+      });
+      const sparks = new THREE.Points(sparkGeo, sparkMat);
+      sparks.visible = effects;
+      scene.add(sparks);
+
       // --- drawing on demand ---
       let progress = initialProgress;
       let width = 0;
       let height = 0;
       let pointerX = 0;
       let pointerY = 0;
+      let smoothX = 0;
+      let smoothY = 0;
       let frame = 0;
+      // effect clocks (milliseconds); a ripple starts each time the ball passes a few more steps
+      const RIPPLE_MS = 950;
+      const INTRO_MS = 1900;
+      let rippleStart = -Infinity;
+      let rippleStep = -1;
+      const introStart = effects && framing === "hero" ? performance.now() : -Infinity;
+      const easeOut = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
       const at = (p: Pt): [number, number, number] => [p.x, p.y * HEIGHT_SCALE + 0.16, p.z];
 
       const draw = () => {
         frame = 0;
+        const now = performance.now();
+        let again = false;
         const t = Math.min(1, Math.max(0, progress));
         const here = pointAt(path, t);
         const [bx, by, bz] = at(here);
@@ -182,20 +240,59 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
         (trailGeo.attributes.position as InstanceType<typeof THREE.BufferAttribute>).needsUpdate = true;
         trailGeo.setDrawRange(0, Math.min(path.length, shown + 2));
 
+        material.uniforms.uBall!.value.set(bx, by, bz);
+        if (effects) {
+          for (let i = 0; i <= shown; i++) {
+            const [x, y, z] = at(path[i]!);
+            // a small fixed wobble so the tail looks like sparks, not a tube
+            sparkPositions[i * 3] = x + 0.06 * Math.sin(i * 2.3);
+            sparkPositions[i * 3 + 1] = y + 0.08 + 0.05 * Math.cos(i * 1.7);
+            sparkPositions[i * 3 + 2] = z + 0.06 * Math.cos(i * 2.9);
+            sparkAge[i] = Math.min(1, (shown - i) / SPARK_TAIL);
+          }
+          (sparkGeo.attributes.position as InstanceType<typeof THREE.BufferAttribute>).needsUpdate = true;
+          (sparkGeo.attributes.aAge as InstanceType<typeof THREE.BufferAttribute>).needsUpdate = true;
+          sparkGeo.setDrawRange(0, shown + 1);
+
+          const step = Math.floor(shown / 5);
+          if (step !== rippleStep) {
+            if (rippleStep !== -1) rippleStart = now;
+            rippleStep = step;
+          }
+          const rp = (now - rippleStart) / RIPPLE_MS;
+          material.uniforms.uRipple!.value = Math.min(1, Math.max(0, rp));
+          if (rp < 1) again = true;
+        }
+
+        // the pointer eases in, so the view drifts instead of jumping
+        smoothX += (pointerX - smoothX) * 0.12;
+        smoothY += (pointerY - smoothY) * 0.12;
+        if (Math.abs(pointerX - smoothX) + Math.abs(pointerY - smoothY) > 0.002) again = true;
+
         if (framing === "banner") {
           // a fixed, wide view of the whole surface for a short strip
           camera.position.set(0.6, 3.9, 5.6);
           camera.lookAt(0, -0.9, 0.3);
         } else {
           // the camera swings round the surface and closes in as the ball descends
-          const angle = THREE.MathUtils.lerp(-0.7, 0.55, t) + pointerX * 0.12;
+          const angle = THREE.MathUtils.lerp(-0.7, 0.55, t) + smoothX * 0.12;
           const dist = THREE.MathUtils.lerp(11.5, 8.2, t);
-          const lift = THREE.MathUtils.lerp(7.2, 4.6, t) + pointerY * 0.5;
+          const lift = THREE.MathUtils.lerp(7.2, 4.6, t) + smoothY * 0.5;
           camera.position.set(Math.sin(angle) * dist, lift, Math.cos(angle) * dist);
-          camera.lookAt(bx * 0.45, by * 0.4 - 0.3, bz * 0.45);
+          const target = new THREE.Vector3(bx * 0.45, by * 0.4 - 0.3, bz * 0.45);
+          // fly-in: start high above the surface looking down, then swoop into place
+          const intro = (now - introStart) / INTRO_MS;
+          if (intro < 1) {
+            const k = easeOut(intro);
+            camera.position.lerpVectors(new THREE.Vector3(0.4, 17, 1.2), camera.position.clone(), k);
+            target.lerpVectors(new THREE.Vector3(0, 0, 0), target.clone(), k);
+            again = true;
+          }
+          camera.lookAt(target);
         }
 
         renderer.render(scene, camera);
+        if (again) request();
       };
       const request = () => {
         if (!frame && !disposed) frame = requestAnimationFrame(draw);
@@ -208,6 +305,7 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
         width = w;
         height = h;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, framing === "banner" ? 1.5 : 2));
+        sparkMat.uniforms.uPx!.value = renderer.getPixelRatio();
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         // a narrow screen needs a wider view so the whole surface stays in frame
@@ -243,6 +341,8 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
         geo.dispose();
         material.dispose();
         trailGeo.dispose();
+        sparkGeo.dispose();
+        sparkMat.dispose();
         ball.geometry.dispose();
         glow.geometry.dispose();
         (ball.material as InstanceType<typeof THREE.Material>).dispose();
@@ -261,7 +361,7 @@ export const LossScene = forwardRef<LossSceneHandle, Props>(function LossScene(
     };
     // the scene is built once; theme changes remount it through the key the parent sets
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [parallax, framing]);
+  }, [parallax, framing, effects]);
 
   return <div ref={hostRef} aria-hidden="true" className="loss-scene" />;
 });

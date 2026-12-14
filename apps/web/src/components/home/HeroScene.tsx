@@ -58,12 +58,30 @@ export function HeroScene() {
     let cancelled = false;
     const path = descentPath();
 
-    void Promise.all([import("gsap"), import("gsap/ScrollTrigger")]).then(([{ gsap }, { ScrollTrigger }]) => {
+    void Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("gsap/SplitText")]).then(([{ gsap }, { ScrollTrigger }, { SplitText }]) => {
       if (cancelled) return;
-      gsap.registerPlugin(ScrollTrigger);
+      gsap.registerPlugin(ScrollTrigger, SplitText);
       ctx = gsap.context(() => {
         // intro: lines slide up out of a mask (movement only, so text stays fully readable)
-        gsap.from(".hero-in", { y: 22, clipPath: "inset(0 0 100% 0)", duration: 0.8, ease: "power3.out", stagger: 0.09, clearProps: "clipPath,transform" });
+        // the headline flips up letter by letter out of a mask; the other lines slide up after it.
+        // Movement only (no fading), so the words stay readable for contrast checks and screen readers,
+        // and the split is undone when it finishes so the heading is plain text again.
+        const title = section.querySelector<HTMLElement>("#hero-title");
+        if (title) {
+          const split = SplitText.create(title, { type: "words,chars", mask: "words", aria: "auto" });
+          gsap.from(split.chars, {
+            yPercent: 115,
+            rotateX: -80,
+            transformOrigin: "50% 100%",
+            transformPerspective: 600,
+            duration: 0.9,
+            ease: "back.out(1.6)",
+            stagger: 0.028,
+            delay: 0.15,
+            onComplete: () => split.revert(),
+          });
+        }
+        gsap.from(".hero-in:not(#hero-title)", { y: 26, clipPath: "inset(0 0 100% 0)", duration: 0.8, ease: "power3.out", stagger: 0.09, delay: 0.5, clearProps: "clipPath,transform" });
 
         const proxy = { p: 0 };
         const paint = () => {
@@ -84,8 +102,54 @@ export function HeroScene() {
         });
 
         // the rest of the home page eases in as it is scrolled to (movement only)
+        // sections swing up out of the page in 3D as they are scrolled to (movement only)
         gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((el) => {
-          gsap.from(el, { y: 36, duration: 0.9, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 88%", once: true } });
+          gsap.from(el, {
+            y: 90,
+            rotateX: 16,
+            scale: 0.94,
+            transformPerspective: 1000,
+            transformOrigin: "50% 0%",
+            duration: 1.15,
+            ease: "expo.out",
+            clearProps: "transform",
+            scrollTrigger: { trigger: el, start: "top 90%", once: true },
+          });
+          const tiles = el.querySelectorAll<HTMLElement>(".bento-tile");
+          if (tiles.length) {
+            gsap.from(tiles, {
+              y: 60,
+              rotateY: (i: number) => (i % 2 ? 12 : -12),
+              transformPerspective: 900,
+              duration: 1,
+              ease: "expo.out",
+              stagger: 0.09,
+              clearProps: "transform",
+              scrollTrigger: { trigger: el, start: "top 80%", once: true },
+            });
+          }
+        });
+        // realm cards fly in from alternating sides with a little spin, a batch at a time
+        ScrollTrigger.batch(".realm-card", {
+          start: "top 92%",
+          once: true,
+          onEnter: (batch) =>
+            gsap.from(batch, {
+              x: (i: number, el: Element) => (Array.from(document.querySelectorAll(".realm-card")).indexOf(el) % 2 ? 120 : -120),
+              rotateZ: (i: number) => (i % 2 ? 5 : -5),
+              duration: 0.9,
+              ease: "expo.out",
+              stagger: 0.07,
+              clearProps: "transform",
+            }),
+        });
+        // a gentle skew that follows how fast the page is scrolled, easing back to straight
+        const skewTargets = gsap.utils.toArray<HTMLElement>("[data-reveal]");
+        const skewTo = gsap.quickTo(skewTargets, "skewY", { duration: 0.6, ease: "power3.out" });
+        ScrollTrigger.create({
+          start: 0,
+          end: "max",
+          onUpdate: (self) => skewTo(gsap.utils.clamp(-3, 3, self.getVelocity() / -400)),
         });
       }, section.parentElement ?? section);
     });
@@ -114,6 +178,7 @@ export function HeroScene() {
               ref={sceneRef}
               initialProgress={still ? 1 : 0}
               parallax={!still}
+              effects={!still}
               onUnavailable={() => setNoWebgl(true)}
             />
           </div>
@@ -135,11 +200,12 @@ export function HeroScene() {
           <div className="hero-in mt-7 flex flex-wrap gap-3">
             <Link
               href="/quests/gradient-descent/"
+              data-magnetic
               className="tap inline-flex items-center rounded-full bg-primary px-7 text-lg font-semibold text-on-primary no-underline transition-transform hover:-translate-y-0.5"
             >
               Begin Quest 1
             </Link>
-            <a href="#path-heading" className="tap inline-flex items-center rounded-full border border-border bg-surface px-7 font-semibold text-text no-underline">
+            <a href="#path-heading" data-magnetic className="tap inline-flex items-center rounded-full border border-border bg-surface px-7 font-semibold text-text no-underline">
               See the map
             </a>
           </div>
