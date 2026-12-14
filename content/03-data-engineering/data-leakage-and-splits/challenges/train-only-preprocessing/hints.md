@@ -1,0 +1,3 @@
+1. In `fit_scaler`, first build the list of values that are not `None` (test with `is not None`, because 0 is a real value). Check for an empty list, then for the all-equal case with `min(present) == max(present)`. Otherwise the population variance is the sum of squared distances from the mean divided by `len(present)`.
+2. `transform` must not compute any average of its own. Read `mean` and `std` from `params`, swap each `None` for `mean`, and apply `(x - mean) / std` to every entry.
+3. For the encoding, think "one lesson per fold". For a fold, look only at the rows whose fold label is different, and collect a mean per category and one overall mean. Then each row looks up its category in the lesson for its own fold, using the overall mean as the fallback.
