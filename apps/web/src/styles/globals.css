@@ -399,3 +399,28 @@ a, button {
 
 /* ASCII skill tree: 60 columns scaled to fit the card */
 .ascii-skills { font-size: min(14px, calc((100vw - 4.5rem) / 37)); line-height: 1.3; }
+
+/* ---- Pointer effects (PointerEffects.tsx): tilt glare on cards, eased return; only when active ---- */
+:root[data-pointer-fx="on"] :is(.bento-tile, .realm-card-open, [data-tilt]) {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+:root[data-pointer-fx="on"] :is(.bento-tile, .realm-card-open, [data-tilt])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), color-mix(in srgb, var(--c-primary) 22%, transparent), transparent 45%);
+  opacity: var(--glare, 0);
+  transition: opacity 0.3s ease;
+}
+:root[data-pointer-fx="on"] [data-magnetic] { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+.realm-card { position: relative; }
+
+/* Sections wait below the fold in a tilted 3D pose before they swing in; that pose is wider than the
+   screen. Clip sideways overflow on the page content. `clip` (not `hidden`) makes no scroll container,
+   so the sticky hero keeps working. */
+main { overflow-x: clip; }

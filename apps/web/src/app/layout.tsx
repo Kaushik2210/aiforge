@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import type { ReactNode } from "react";
 import "katex/dist/katex.min.css";
 import "../styles/globals.css";
+import { PointerEffects } from "@/components/fx/PointerEffects";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ProgressInit } from "@/components/progress/ProgressInit";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <a href="#main" className="skip-link">Skip to main content</a>
         <SiteHeader />
         <ProgressInit />
+        <PointerEffects />
         <main id="main" tabIndex={-1}>{children}</main>
         <footer className="mx-auto max-w-6xl px-4 py-8 text-sm text-text-muted">
           <p>Code MIT. Lessons CC BY-SA 4.0. All characters and art are original to AIForge.</p>
