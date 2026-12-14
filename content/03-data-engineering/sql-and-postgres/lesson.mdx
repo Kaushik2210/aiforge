@@ -570,7 +570,7 @@ LEFT JOIN events e ON e.user_id = l.user_id AND e.ts < l.label_ts GROUP BY l.use
 ```
 
 The wrong version let the cancel event of user 1 leak into the feature. The
-planned quest *Data leakage and splits* teaches splits, leakage tests and
+quest [Data leakage and splits](/quests/data-leakage-and-splits/) teaches splits, leakage tests and
 time-based validation in depth, so this lesson stops at the SQL part. Two more
 habits: state the window of each aggregate (such as the last 30 days), and
 never join to a table of *current* status when the label is historical.

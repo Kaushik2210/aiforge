@@ -539,7 +539,8 @@ If you fill missing ages with the mean of the **whole** dataset, then split into
 train and test, the training data has seen the test rows. Split first. Learn the
 fill value from the training rows, then apply that same number to both parts.
 [Machine learning fundamentals](/quests/ml-fundamentals/) introduced data
-leakage, and the planned quest *Data leakage and splits* goes deeper.
+leakage, and the quest
+[Data leakage and splits](/quests/data-leakage-and-splits/) goes deeper.
 
 ---
 
@@ -560,7 +561,7 @@ indexes in the same way (TODO-VERIFY), so code does not port line by line.
 **DuckDB.** An analytical database that runs inside your own process. Its site
 says it can run SQL on pandas DataFrames without importing them first. Useful
 when a join or group-by reads more naturally as SQL, which you meet in the
-planned SQL quest.
+[SQL and PostgreSQL](/quests/sql-and-postgres/) quest.
 
 Questions to carry forward: when is a database a better home for the data than a
 DataFrame? How much of your cleaning should happen before the data reaches

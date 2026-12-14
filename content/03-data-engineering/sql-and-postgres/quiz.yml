@@ -218,7 +218,7 @@
   - Join events with ts <= the end of the month after label_ts
   - Join the label to the latest feature row in the table
   answer: 1
-  explanation: A feature must be computed with only what was known at label time. Events after label_ts can leak the answer, for example a cancel event. Put the time condition in the join (ON ... AND e.ts < l.label_ts). The planned quest Data leakage and splits goes deeper.
+  explanation: A feature must be computed with only what was known at label time. Events after label_ts can leak the answer, for example a cancel event. Put the time condition in the join (ON ... AND e.ts < l.label_ts). The quest Data leakage and splits goes deeper.
   whyWrong:
     "0": Future events can reveal the label, so the model looks better than it will in real use.
     "2": That window still includes the future.
