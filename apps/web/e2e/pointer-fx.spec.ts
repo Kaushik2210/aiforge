@@ -7,6 +7,8 @@ test("a card tilts toward the mouse and settles back when the mouse leaves", asy
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("data-pointer-fx", "on");
   await tile(page).scrollIntoViewIfNeeded();
+  // wait for the card's scroll-in entrance to finish: it animates the same transform
+  await expect.poll(async () => tile(page).evaluate((el) => getComputedStyle(el).transform), { timeout: 8000 }).toBe("none");
   const box = (await tile(page).boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.9, box.y + box.height * 0.2);
   await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.25);
@@ -19,9 +21,12 @@ test("the main button leans toward the mouse", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   const cta = page.locator("[data-magnetic]").first();
+  // wait for the hero's entrance to finish: it animates the button's transform too
+  await expect.poll(async () => cta.evaluate((el) => getComputedStyle(el.closest(".hero-in") ?? el).transform), { timeout: 8000 }).toBe("none");
   const box = (await cta.boundingBox())!;
-  await page.mouse.move(box.x + box.width - 4, box.y + 4);
-  await page.mouse.move(box.x + box.width - 6, box.y + 6);
+  // inside the pill: its rounded ends mean the very corner is not part of the button
+  await page.mouse.move(box.x + box.width * 0.78, box.y + box.height * 0.3);
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.32);
   await expect.poll(async () => cta.evaluate((el) => (el as HTMLElement).style.transform)).toContain("translate(");
 });
 
