@@ -1,0 +1,272 @@
+- id: what-is-leakage
+  question: Which sentence best describes data leakage?
+  options:
+  - The model uses information while being built or tested that it will not have at prediction time
+  - The dataset is copied to a place where it should not be stored
+  - The model forgets part of the training data after many epochs
+  - Some rows are lost while a file is being loaded
+  answer: 0
+  explanation: Leakage in machine learning is about information that will not be there for a real prediction. It makes offline scores look better than real performance.
+  whyWrong:
+    "1": That is a security or privacy leak, which is a different problem with a similar name.
+    "2": Forgetting during training is not leakage.
+    "3": Losing rows is a loading bug. It does not give the model extra information.
+- id: target-leak-feature
+  question: You predict, at sign-up time, whether a user will ever pay. Which feature is a target leak?
+  options:
+  - The country chosen on the sign-up form
+  - The number of invoices sent to the user
+  - The hour of the day at sign-up
+  - The type of browser used to sign up
+  answer: 1
+  explanation: Invoices are sent only to people who pay, and only after sign-up. The column is a consequence of the label and is not available when you must predict.
+  whyWrong:
+    "0": The country is known on the form at sign-up time.
+    "2": The hour is known the moment the user signs up.
+    "3": The browser is known during sign-up.
+- id: spot-bug-select-before-split
+  kind: spot-bug
+  question: This code reports a very high accuracy, even on noisy data. What is the bug?
+  code: |
+    X_best = SelectKBest(k=25).fit_transform(X, y)
+    scores = cross_val_score(LogisticRegression(), X_best, y, cv=5)
+  options:
+  - Logistic regression cannot be cross-validated
+  - cv=5 uses too few folds to give a correct score
+  - The columns are chosen using every row and its label, including the rows later used for testing
+  - SelectKBest should keep more than 25 columns
+  answer: 2
+  explanation: Feature selection looks at the labels. Done before the split, it picks columns that happen to match the test labels. Put the selector and the model in one pipeline and cross-validate the pipeline.
+  whyWrong:
+    "0": Cross-validating logistic regression is normal.
+    "1": The number of folds changes the noise of the estimate, not whether test labels were used.
+    "3": Keeping more columns does not remove the leak.
+- id: fit-on-what
+  question: You have a training part and a test part, and you want to standardise a column. What is correct?
+  options:
+  - Compute one mean and standard deviation from all rows and apply them to both parts
+  - Compute a separate mean and standard deviation for each part
+  - Compute them from the test part, because that is what matters in real use
+  - Compute them from the training part and apply those same numbers to both parts
+  answer: 3
+  explanation: Preprocessing is part of the model. It is learned from training data only and then applied unchanged to any new data.
+  whyWrong:
+    "0": The test rows would influence the numbers the model is trained with.
+    "1": The same raw value would become two different inputs, so the model sees inconsistent data.
+    "2": That learns from the test set, and in production you may get one row at a time.
+- id: predict-train-mean
+  kind: predict-output
+  question: A scaler learns only the mean from the training values and then centres the test values. What does this print?
+  code: |
+    train = [2, 4, 6]
+    test = [10, 20]
+    mean = sum(train) / len(train)
+    print([x - mean for x in test])
+  options:
+  - '[6.0, 16.0]'
+  - '[-5.0, 5.0]'
+  - '[1.6, 11.6]'
+  - '[-2.0, 0.0]'
+  answer: 0
+  explanation: The training mean is 4.0, so the test values become 6.0 and 16.0. They are far from zero, which correctly shows that they are unlike the training data.
+  whyWrong:
+    "1": That subtracts the test mean of 15, which learns from the test set.
+    "2": That subtracts 8.4, the mean of all five values, so the test rows leaked in.
+    "3": Those are the first two training values after centring, not the test values.
+- id: oversample-order
+  question: Fraud is rare, so you want to copy fraud rows to balance the classes. When should you do it?
+  options:
+  - Before splitting, so that both parts are balanced
+  - Only on the test rows
+  - After splitting, on the training rows only
+  - It does not matter, because copies are exact
+  answer: 2
+  explanation: If you copy first, one fraud case can be in training and in test, and the model only has to remember it. The test set should also keep the real class mix.
+  whyWrong:
+    "0": Copies of the same row would end up on both sides.
+    "1": The test set should look like real data, not be balanced artificially.
+    "3": Exact copies are the worst case, because the model can memorise them.
+- id: predict-duplicate-overlap
+  kind: predict-output
+  question: Every row of a dataset was saved twice, then split by position. How many test rows also appear in the training rows?
+  code: |
+    rows = ["a", "b", "c", "d"] * 2
+    train, test = rows[:6], rows[6:]
+    print(sum(1 for r in test if r in train))
+  options:
+  - "0"
+  - "1"
+  - "2"
+  - "6"
+  answer: 2
+  explanation: The test rows are "c" and "d", and both already appear in train. Every test question was in the study material. Remove duplicates, or keep copies together with a group split.
+  whyWrong:
+    "0": The first copies of "c" and "d" are in the first six rows.
+    "1": Both test rows have a twin in train, not just one.
+    "3": 6 is the size of the training part. The code counts test rows.
+- id: which-split-patients
+  question: You have many scans per patient, and the model must work for patients it has never seen. Which split fits?
+  options:
+  - A random split of the scans
+  - A stratified split of the scans by diagnosis
+  - Test on a random 20 percent of the training scans
+  - A group split by patient
+  answer: 3
+  explanation: The unit that will be new in real life is the patient, so all scans of a patient must stay on one side.
+  whyWrong:
+    "0": Scans of one patient would be on both sides, and the model can learn the patient.
+    "1": Stratifying keeps the class mix but still splits a patient across both sides.
+    "2": Those scans were trained on, so this does not test anything new.
+- id: stratified-purpose
+  question: What does a stratified split do?
+  options:
+  - It keeps roughly the same share of each class in every part
+  - It keeps all rows of one user together
+  - It puts older rows in training and newer rows in test
+  - It removes duplicate rows before splitting
+  answer: 0
+  explanation: Stratifying preserves class proportions, which matters when a class is rare. It does nothing about groups, time or duplicates.
+  whyWrong:
+    "1": That is a group split.
+    "2": That is a time-based split.
+    "3": Splitting does not remove duplicates.
+- id: predict-time-gap
+  kind: predict-output
+  question: A time split keeps rows before cutoff - gap for training and rows from the cutoff on for testing. What does this print?
+  code: |
+    days = [1, 2, 3, 4, 5, 6, 7, 8]
+    cutoff, gap = 6, 2
+    train = [d for d in days if d < cutoff - gap]
+    test = [d for d in days if d >= cutoff]
+    print(len(train), len(test), len(days) - len(train) - len(test))
+  options:
+  - 5 3 0
+  - 3 3 2
+  - 4 4 0
+  - 3 5 0
+  answer: 1
+  explanation: Days 1, 2 and 3 are before 4, so they train. Days 6, 7 and 8 test. Days 4 and 5 are in the gap and are used for neither.
+  whyWrong:
+    "0": That ignores the gap and trains on days 1 to 5.
+    "2": The gap rows are not moved to either side, and day 4 is not before cutoff - gap.
+    "3": Days 4 and 5 do not join the test set. The test starts at the cutoff.
+- id: why-gap
+  question: Your label is "did the customer cancel in the 30 days after this row's date". Why leave a gap before the test period?
+  options:
+  - So that the training set is smaller and trains faster
+  - So that both parts have the same number of rows
+  - Because dates close together always have the same label
+  - Because labels of the last training rows depend on events inside the test period
+  answer: 3
+  explanation: A row dated 10 days before the cutoff looks 30 days ahead, so its label uses 20 days of the test period. A gap at least as long as the label window removes that overlap.
+  whyWrong:
+    "0": Speed is not the reason.
+    "1": A gap does not balance the sizes.
+    "2": Nearby dates are often related, but not always equal. The issue here is the label window.
+- id: point-in-time
+  question: A training row has the prediction time 10 March. A payment happened on 8 March but only reached your database on 12 March. Should the feature "payments so far" include it?
+  options:
+  - Yes, because it happened before 10 March
+  - Yes, because more data always gives a better model
+  - Only for rows in the test set
+  - No, because on 10 March the system did not know about it yet
+  answer: 3
+  explanation: A point-in-time correct feature uses what was known at prediction time. Event time alone is not enough when data arrives late.
+  whyWrong:
+    "0": It happened earlier, but at prediction time the model could not have seen it.
+    "1": Data that will be missing in production makes the offline score too good.
+    "2": Training and test features must be built the same way, and the same way as in production.
+- id: predict-target-encode-leak
+  kind: predict-output
+  question: Each category appears once, and it is encoded with the mean target of all rows in that category. What does this print?
+  code: |
+    cats = ["x", "y", "z"]
+    y = [1, 0, 1]
+    enc = [sum(t for c, t in zip(cats, y) if c == k) / cats.count(k) for k in cats]
+    print(enc)
+  options:
+  - '[1.0, 0.0, 1.0]'
+  - '[0.5, 1.0, 0.5]'
+  - '[0.67, 0.67, 0.67]'
+  - '[0.0, 1.0, 0.0]'
+  answer: 0
+  explanation: With one row per category, the category mean is that row's own target. The feature is a copy of the answer. Out-of-fold encoding stops this.
+  whyWrong:
+    "1": That would be the mean of the other rows, which is what a leave-one-out version computes.
+    "2": That would be the overall mean, used when nothing is known about a category.
+    "3": The encoding copies the targets, it does not flip them.
+- id: spot-bug-target-encode
+  kind: spot-bug
+  question: This should create a safe target-encoded feature for the training rows. What is wrong?
+  code: |
+    enc = TargetEncoder()
+    enc.fit(X_train, y_train)
+    X_train_encoded = enc.transform(X_train)
+  options:
+  - TargetEncoder cannot be fitted on training data
+  - Each training row's own target is part of its encoding, because fit then transform does no cross fitting
+  - transform must be called on the test data first
+  - y_train should not be passed to a target encoder
+  answer: 1
+  explanation: Use enc.fit_transform(X_train, y_train) for the training rows, which encodes each fold from the other folds. Use enc.transform for the test rows.
+  whyWrong:
+    "0": Fitting on training data is correct. The problem is how the training rows are then encoded.
+    "2": The order of train and test calls is not the issue.
+    "3": A target encoder needs the target to learn the category means.
+- id: tuning-on-test
+  question: You try 40 settings, pick the one with the best test score and report that score. What is the problem?
+  options:
+  - There is none, because no model was trained on the test rows
+  - 40 settings is too few to find a good model
+  - The test set was used to choose, so the reported score is optimistically biased
+  - The score should be measured on the training data
+  answer: 2
+  explanation: Choosing by the test score lets the test data shape the final model. Choose with a validation set or inner folds, and use the test set once at the end.
+  whyWrong:
+    "0": Selecting is also learning. The choice carries information from the test set.
+    "1": More settings would make the bias worse, not better.
+    "3": A training score is even more optimistic.
+- id: spot-bug-shuffled-time
+  kind: spot-bug
+  question: This model forecasts tomorrow's sales and scores very well in testing, but badly in use. What is the likely bug?
+  code: |
+    train, test = train_test_split(daily_sales, test_size=0.2, shuffle=True)
+    model.fit(train[features], train["sales"])
+    print(model.score(test[features], test["sales"]))
+  options:
+  - test_size=0.2 makes the test set too small to be useful
+  - score cannot be used for sales
+  - The features should be passed in a different order
+  - Shuffling lets the model train on days that come after the days it is tested on
+  answer: 3
+  explanation: A forecast only has the past. Split by time, training on earlier days and testing on later ones, so the test looks like real use.
+  whyWrong:
+    "0": 20 percent is a common size and does not explain the gap.
+    "1": A regression model has a score method that works for numbers like sales.
+    "2": Column order is consistent between fit and score here.
+- id: adversarial-validation
+  question: You label rows "train" or "test" and a classifier tells them apart with AUC 0.95. What does that tell you?
+  options:
+  - The two sets differ in some way, and the features the classifier uses show where to look
+  - The real model will have an accuracy of 95 percent
+  - The test set is definitely leaking into training
+  - The split is perfect because the sets are clearly separated
+  answer: 0
+  explanation: An AUC near 0.5 means the sets look alike. A high AUC shows a difference, which may be harmless drift over time or a sign of a collection problem or a leaky column.
+  whyWrong:
+    "1": This classifier predicts which set a row came from, not your real target.
+    "2": A difference is not the same thing as leakage.
+    "3": For a fair random split the sets should be hard to tell apart.
+- id: pipeline-limits
+  question: Which leak can a scikit-learn Pipeline inside cross-validation NOT fix?
+  options:
+  - A scaler fitted on all rows
+  - A column that is only filled in after the outcome happens
+  - A missing-value imputer fitted on all rows
+  - A feature selector fitted on all rows
+  answer: 1
+  explanation: A pipeline makes sure each fitted step learns from the training fold only. It cannot know when a column was written, so you have to check that yourself.
+  whyWrong:
+    "0": A pipeline refits the scaler in each training fold.
+    "2": A pipeline refits the imputer in each training fold.
+    "3": A pipeline refits the selector in each training fold.

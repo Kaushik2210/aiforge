@@ -1,0 +1,39 @@
+- question: "How would you explain data leakage to a product manager?"
+  modelAnswer: "It is when the model gets to peek at something it will not have in real life, like a student who saw the answers before the exam. The test score then looks great and the live results disappoint. We prevent it by making sure every input is something we really know at the moment of the decision, and by testing on data that was kept completely apart."
+  followUps: ["Give an example from a product you know.", "How would you tell them that a lower score is good news?"]
+
+- question: "Your first model on a hard problem reaches 99 percent accuracy. What do you do?"
+  modelAnswer: "I treat it as a likely bug. I compare with a baseline, since a rare class makes 99 percent easy. Then I look at which features matter most and ask when each one is written, check for duplicate rows and shared users across the split, check that no preprocessing was fitted on all rows, and look at whether time was respected. Finally I try the model on data collected after everything it trained on."
+  followUps: ["The top feature is a customer ID. What might that mean?", "What would you do if you found no leak?"]
+
+- question: "Give examples of the main kinds of leakage."
+  modelAnswer: "Target leakage: a column filled in because of the outcome, such as a refund reason when predicting refunds. Train-test contamination: scaling, imputing, selecting features or oversampling before splitting. Duplicates across the split. Group leakage: the same patient in training and test. Temporal leakage: training on data from after the test period, or features computed with future events. Selection leakage: choosing models or settings by the test score."
+  followUps: ["Which of these can a pipeline prevent?", "Which is hardest to detect?"]
+
+- question: "How do you choose between random, stratified, group and time-based splits?"
+  modelAnswer: "I ask how the model will meet new data. If rows are independent, a random split is fine, stratified if a class is rare. If the model must work for new users or sites, I split by that group. If it predicts the future, I split by time and add a gap at least as long as the label window. Sometimes I need both group and time, for example new customers next month."
+  followUps: ["What goes wrong with shuffled k-fold on time series?", "How do you handle one group that holds half of the rows?"]
+
+- question: "What is a point-in-time correct join and why does it matter?"
+  modelAnswer: "For every training example, each feature is looked up as of that example's prediction time, using only records that were already available then. Without it, a join to the latest table values or to all events brings the future into the features, often including the consequences of the label. I would also consider when a record arrived, not just when the event happened."
+  followUps: ["How would you write that in SQL?", "How would you test that your training table has no future data?"]
+
+- question: "Explain target encoding and how to do it without leaking."
+  modelAnswer: "Target encoding replaces a category with the mean target for that category, which is compact for high-cardinality columns. Done on all training rows it leaks, because each row's own label is in its feature, and rare categories almost copy the label. I use cross fitting: split the training rows into folds and encode each fold with statistics from the others, with a global mean fallback and usually some smoothing. Test and production rows use statistics from the whole training set."
+  followUps: ["Why is smoothing alone not enough?", "What goes wrong with leave-one-out encoding?"]
+
+- question: "What is nested cross-validation and when is it worth the cost?"
+  modelAnswer: "It has two loops. The inner loop tunes settings using only the outer training fold, and the outer loop measures the result of that whole tuning procedure on data it never touched. It is worth it when data is small and I am comparing many settings, because a single cross-validation score used both to choose and to report is optimistic. With plenty of data, a separate train, validation and test split does the same job more cheaply."
+  followUps: ["How many models does 5 outer folds, 3 inner folds and 10 settings train?", "Which settings do you deploy afterwards?"]
+
+- question: "A model was great offline and poor in production. How do you find out why?"
+  modelAnswer: "I compare features logged in production with the training features for the same kind of case, looking for columns that are empty, default or computed differently. That finds both skew and leaked columns. I check the offline split for duplicates, groups and time order, and re-score the model on a clean time split. I also check whether the data really changed since training."
+  followUps: ["What would you log from the first day to make this easy?", "How is skew different from drift?"]
+
+- question: "How would you review a new dataset for leakage before modelling?"
+  modelAnswer: "I write down the moment of prediction and the label definition first. Then, column by column, I ask the data owners when and by whom it is filled in. I look for identifiers, duplicates and repeated entities, compare missing rates between classes, plot the label rate over time, and decide the split before training anything. A quick simple model then helps: any feature with surprising power gets a closer look."
+  followUps: ["Why compare missing rates between classes?", "Who do you need to talk to?"]
+
+- question: "A new language model reports a very high score on a well-known public benchmark. How much do you trust it?"
+  modelAnswer: "With some caution. Public benchmark questions can end up in training data, which inflates scores, and outsiders usually cannot check. I would look for results on fresh or private test sets, check how the evaluation was run, and above all test the model on my own examples that have never been published."
+  followUps: ["What can still go wrong with a private leaderboard?", "How would you build your own held-out set?"]

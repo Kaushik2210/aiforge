@@ -1,0 +1,90 @@
+- title: "scikit-learn user guide: Common pitfalls and recommended practices"
+  url: "https://scikit-learn.org/stable/common_pitfalls.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The data leakage section: what leakage is, never calling fit on test data, split before preprocessing, the feature-selection example on random data, and using a pipeline. Read on version 1.10.0."
+
+- title: "scikit-learn user guide: Cross-validation, evaluating estimator performance"
+  url: "https://scikit-learn.org/stable/modules/cross_validation.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "StratifiedKFold, GroupKFold (each group in exactly one test fold, uneven fold sizes), TimeSeriesSplit, and why random splits mislead for grouped or time-ordered data. Read on version 1.10.0."
+
+- title: "scikit-learn API reference: TimeSeriesSplit"
+  url: "https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.TimeSeriesSplit.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The gap parameter (a number of samples removed from the end of each training set) and the 12-sample gap example."
+
+- title: "scikit-learn user guide: Pipelines and composite estimators"
+  url: "https://scikit-learn.org/stable/modules/compose.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The safety point about pipelines: transformers and predictors are trained on the same samples in cross-validation."
+
+- title: "scikit-learn user guide: Preprocessing data (target encoder)"
+  url: "https://scikit-learn.org/stable/modules/preprocessing.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "TargetEncoder: cross fitting in fit_transform, why fit followed by transform on the training data leaks, and smoothing."
+
+- title: "scikit-learn example: Nested versus non-nested cross-validation"
+  url: "https://scikit-learn.org/stable/auto_examples/model_selection/plot_nested_cross_validation_iris.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The inner and outer loops and the average score difference of about 0.008 on the iris data."
+
+- title: "Leakage in Data Mining: Formulation, Detection, and Avoidance (Kaufman, Rosset and Perlich, KDD 2011)"
+  url: "https://www.doi.org/10.1145/2020408.2020496"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The no-time-machine requirement, leaking features versus leaking training examples, the session-length and patient ID cases, and the ways to detect leakage. Read from a copy of the KDD 2011 paper hosted at cs.umb.edu. Title, authors, venue, pages 556 to 563 and DOI confirmed with Crossref."
+
+- title: "Leakage and the Reproducibility Crisis in ML-based Science (Kapoor and Narayanan)"
+  url: "https://arxiv.org/abs/2207.07048"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The survey (17 fields, 329 papers), the taxonomy of eight kinds of leakage, model info sheets, and the civil war prediction case study. Version 1 of the preprint was read."
+
+- title: "Rules of Machine Learning: Best Practices for ML Engineering (Martin Zinkevich, Google)"
+  url: "https://developers.google.com/machine-learning/guides/rules-of-ml"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The definition of training-serving skew and Rules 29, 31, 32 and 33 on logging features, changing tables, shared code and testing on later data."
+
+- title: "Feast documentation: Point-in-time joins"
+  url: "https://docs.feast.dev/getting-started/concepts/point-in-time-joins"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "How historical features are joined by looking backward from each row's timestamp, the time-to-live, and the option to filter by created timestamp."
+
+- title: "A Survey on Data Contamination for Large Language Models (Cheng, Chang and Wu)"
+  url: "https://arxiv.org/abs/2502.14425"
+  type: paper
+  primary: false
+  verifiedOn: 2026-12-11
+  readFor: "The definition of data contamination and the families of detection and mitigation methods. Only the abstract was read."
+
+- title: "A Careful Examination of Large Language Model Performance on Grade School Arithmetic (Zhang et al.)"
+  url: "https://arxiv.org/abs/2405.00332"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-11
+  readFor: "The GSM1k study: accuracy drops of up to 8% compared with GSM8k for some models, and minimal signs of overfitting in many frontier models. Only the abstract was read."
+
+- title: "How Can I Publish My LLM Benchmark Without Giving the True Answers Away? (Ishida, Lodkaew and Yamane)"
+  url: "https://arxiv.org/abs/2505.18102"
+  type: paper
+  primary: false
+  verifiedOn: 2026-12-11
+  readFor: "The abstract's point that private test sets still allow overfitting through repeated submissions. Only the abstract was read."

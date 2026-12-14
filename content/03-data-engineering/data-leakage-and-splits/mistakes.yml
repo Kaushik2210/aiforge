@@ -1,0 +1,35 @@
+- mistake: "Keeping a column that is only filled in after the outcome you predict."
+  why: "The model learns that a filled value means the event happened. In real use the value is still empty when the prediction is needed, so the model fails."
+  detect: "For each strong feature, ask who writes it and when. Compare how often it is empty in training rows and in live rows."
+
+- mistake: "Selecting features, scaling or filling missing values before splitting the data."
+  why: "Those steps then learn from the test rows. Feature selection is the worst case, because it also reads the test labels."
+  detect: "Look for any fit or fit_transform call that receives the full table. Move the step into a pipeline and see whether the score drops."
+
+- mistake: "Oversampling the rare class and splitting afterwards."
+  why: "Copies or near copies of one example end up in both training and test, so the test rewards memory."
+  detect: "Check the order of the code, and count test rows that have an identical or almost identical twin in training."
+
+- mistake: "Using a random split when many rows come from the same person or device."
+  why: "The model can recognise the person and does much better than it would on someone new."
+  detect: "Count the ids that appear in both parts. If the answer is not zero and new ids will arrive in real use, split by group."
+
+- mistake: "Shuffling time-ordered data, or leaving no gap when labels need time to be known."
+  why: "The model trains on the future, or on labels that were decided during the test period."
+  detect: "Compare the latest time in training, plus the label window, with the earliest time in test. It should not be later."
+
+- mistake: "Computing features from the current state of a table instead of its state at prediction time."
+  why: "Today's totals and statuses include everything that happened after the example, often the consequences of the label."
+  detect: "Search joins for a missing time condition. Rebuild a few rows by hand using only records that had arrived by the prediction time."
+
+- mistake: "Target encoding the training rows with statistics that include their own targets."
+  why: "The feature then carries the answer, most strongly for rare categories. The model leans on it and falls apart on new data."
+  detect: "Look for fit followed by transform on the same training data, or a plain group mean of the label joined back to its own rows."
+
+- mistake: "Choosing the model or its settings by the test score, again and again."
+  why: "The best of many tries is partly the luckiest one. The final number no longer describes new data."
+  detect: "Count how many times the test score was looked at before the report. Use validation data or nested cross-validation for choices."
+
+- mistake: "Believing that a pipeline makes leakage impossible."
+  why: "A pipeline controls what fitted steps learn from. It cannot see that a column was written late or that two rows are the same patient."
+  detect: "Review the columns and the split by hand even when all preprocessing is inside a pipeline."

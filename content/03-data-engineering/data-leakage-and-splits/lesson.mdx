@@ -1,0 +1,654 @@
+---
+id: data-leakage-and-splits
+title: Data leakage and splits
+realm: 3
+zone: Data foundations
+prerequisites: [ml-fundamentals, pandas-and-data-cleaning]
+estimatedMinutes: 150
+verifiedOn: 2026-12-11
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "Data leakage means the model is built or judged using information it will not have when it makes a real prediction. The offline score comes out too good, and the real score is worse."
+  - "Split first, then learn. Anything that has a fit step (scaler, imputer, feature selector, encoder, oversampler, the model itself) learns from the training rows only and is then applied to the other rows."
+  - "Choose the split that matches how the model will be used: random for independent rows, stratified to keep rare classes in every fold, group when new people or devices will arrive, time-based (often with a gap) when you predict the future."
+  - "Every feature must pass one question: would I really have this value, in this form, at the moment of prediction? A feature that is filled in after the outcome is a copy of the answer."
+  - "A test set is only honest while it does not influence your choices. Tune on validation data or inner folds, and look at the test set at the end."
+coreComplexity:
+  - "A time split looks at each row once, O(n). A random split is O(n) too. Splitting is never the expensive part, so there is no speed reason to split badly."
+  - "A group split first counts rows per group, O(n), sorts the g groups by size, O(g log g), and places each into the smallest of k folds, O(g * k) in a simple version."
+  - "k-fold cross-validation trains k models. Preprocessing inside a pipeline is refitted k times as well, which is the price of an honest score."
+  - "Nested cross-validation with k outer folds, j inner folds and c settings trains about k * j * c models, plus one refit per outer fold. With 5, 4 and 20 that is 405."
+  - "Out-of-fold target encoding can be done in about O(n * f) for f folds: for each fold, add up targets per category over the other folds, then look each row up."
+explainItBack:
+  prompt: "A friend says: my model predicts which customers will cancel with 99 percent accuracy. In 4 to 6 sentences, explain why you would be suspicious, name two different ways information could have leaked, and say how you would split and check the data to find out."
+  rubric:
+    - "Explains leakage as using information that is not available at prediction time, and says it makes the offline score better than real performance."
+    - "Names two different leaks with a concrete example each, such as a feature recorded after the cancellation, preprocessing fitted on all rows, the same customer on both sides, or training on the future."
+    - "Proposes a matching split (by time and perhaps by customer) and at least one check, such as inspecting the most important features, asking when each value is written, or comparing with scores on newly collected data."
+miniGame: none-yet
+bossId: data-leakage-and-splits-boss
+---
+
+# Data leakage and splits
+
+> **Realm 3, Data Engineering.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "A score that looks too good is a door left open," Mira
+> says. "Something walked in through it. Let us find out what."
+
+You have met this problem three times already.
+[Machine learning fundamentals](/quests/ml-fundamentals/) named it,
+[pandas and data cleaning](/quests/pandas-and-data-cleaning/) showed it with a
+fill value, and [SQL and PostgreSQL](/quests/sql-and-postgres/) showed it with a
+join that peeked into the future. This quest is where you learn to find it and
+stop it.
+
+<Callout type="note" title="Honest about the browser">
+**This site's code runner does not load NumPy, pandas or scikit-learn.** The
+scikit-learn samples below are read-only and marked *NOT RUNNABLE HERE*. I ran
+them with **scikit-learn 1.10.0** (NumPy 2.5.5, Python 3.13.7) on my own Windows
+computer, and the outputs in the comments are from those runs. Samples marked
+*plain Python* use only the standard library. Both challenges are plain Python.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**Imagine a student who saw the exam paper the night before.** They score 100.
+It tells you nothing about what they will do on a new question.
+
+A model can see the exam paper too. **Data leakage** means that information
+which will *not* be there at prediction time was there while the model was built
+or tested. The scikit-learn guide on common pitfalls describes it in these terms,
+and says the result is a score that is too optimistic and weaker performance on
+really new data.
+
+Leakage gets in through two doors:
+
+1. **A bad column.** One of your features secretly contains the answer.
+2. **A bad split.** Your training rows and your test rows are not really
+   separate, so the test is not a test.
+
+Why do scores go *up*? Because a model uses whatever helps. If the answer is
+hiding in a column, the model finds it. If a test row has a twin in the training
+data, the model remembers the twin. Nothing crashes and nothing warns you. The
+numbers just look wonderful.
+
+### A story: the 99 percent model
+
+<Callout type="note" title="An illustrative example, not a real case">
+This story and all its numbers are made up to show how the pieces fit.
+</Callout>
+
+A team wants to know which customers will cancel their subscription next month.
+They export one row per customer, with a label `cancelled`. They split the rows
+at random and train a model. The test accuracy is **99 percent**. Everyone is
+happy.
+
+In production, the model is useless. It finds almost none of the people who then
+cancel. What happened?
+
+- One column was `exit_survey_score`. The survey is only filled in **when someone
+  cancels**. In the export, a non-empty score meant "cancelled". For a customer
+  who has not cancelled yet, the column is always empty, so the model says they
+  will stay.
+- Another column was `support_tickets_total`, counted on the day of the export.
+  For cancelled customers it included the tickets they raised *while* cancelling.
+- Customers from one company account appeared in both training and test rows.
+- The team filled missing values using the whole table before splitting.
+
+They removed the survey column, counted tickets only up to the prediction date,
+split by company account and by time, and fitted the filling inside a pipeline.
+The new test score was much lower and much less exciting. It was also close to
+what happened in real use. **The lower number was the better result.**
+
+<Callout type="warn" title="Where the exam picture breaks">
+A cheating student knows they cheated. A leaking pipeline does not. Leakage is
+usually an accident of how data was collected and prepared, and it can hide in a
+join, a file export or one line of cleaning code.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+Kaufman, Rosset and Perlich studied real cases of leakage in data mining
+competitions and projects. Their rule of thumb has a nice name: **no time
+machine**. A feature is only legitimate if you could observe it at the time you
+must make the prediction. They also point out a second route: the *training
+examples* themselves can leak, even when every column is fine.
+
+### Target leakage: the answer is a feature
+
+**Target leakage** is a feature that contains the label, or is caused by it.
+
+| You predict | Leaking feature | Why it leaks |
+|---|---|---|
+| Will the customer cancel? | `cancellation_reason` | Written only after cancelling |
+| Does the patient have the disease? | `took_treatment_for_it` | Prescribed after the diagnosis |
+| Will the loan default? | `collections_calls` | Calls start after missed payments |
+| Will the visitor leave now? | total pages in this visit | Known only when the visit ends |
+
+The last row is from the Kaufman paper (they quote it from earlier work). The fix
+there was to use "page number so far" instead, which *is* known at that moment.
+
+Another case in the same paper: in a 2008 medical competition, the **patient ID**
+turned out to predict cancer surprisingly well. The suspected reason, as the
+paper reports it, is that the data came from several sources, patients got
+consecutive IDs within each source, and some sources had been filled with
+knowledge of who was ill. An ID looks harmless. It was not.
+
+<Step prompt="You predict whether a flight will be late, before it takes off. One feature is 'actual departure time'. Is that fine?">
+No. At the moment you must predict, the flight has not departed. The actual
+departure time is not available, and it almost gives away the answer. Use the
+scheduled departure time.
+</Step>
+
+### Train-test contamination: preparing before splitting
+
+Here nothing is wrong with the columns. The mistake is the **order of steps**.
+
+| Step done on all rows | What leaks from the test rows |
+|---|---|
+| Scaling | Their mean and spread |
+| Filling missing values | Their mean, median or most common value |
+| Feature selection | Which columns happen to match **their labels** |
+| Oversampling a rare class | Copies (or near copies) of them land in training |
+
+Feature selection is the loudest one, because it uses the labels. Here is a test
+with pure noise: 200 rows, 10,000 random columns, random labels. No model can
+beat 50 percent honestly.
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+import numpy as np
+from sklearn.feature_selection import SelectKBest
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+
+rng = np.random.RandomState(42)
+X = rng.standard_normal((200, 10000))
+y = rng.choice(2, 200)
+
+# WRONG: choose the 25 "best" columns using every row, then cross-validate.
+X_best = SelectKBest(k=25).fit_transform(X, y)
+print(round(cross_val_score(LogisticRegression(), X_best, y, cv=5).mean(), 2))
+# 0.88
+
+# RIGHT: the choice happens inside each training fold.
+pipe = make_pipeline(SelectKBest(k=25), LogisticRegression())
+print(round(cross_val_score(pipe, X, y, cv=5).mean(), 2))
+# 0.43
+```
+
+**0.88 accuracy on pure noise.** With 10,000 random columns, some match the
+labels by luck. If you choose them using the test rows, the luck carries over to
+the test.
+
+**Oversampling** deserves its own warning. If you copy rare examples first and
+split second, the same example can sit on both sides. Split first, then
+oversample the training part only.
+
+### Duplicates and near-duplicates
+
+If one row appears twice, a random split can put one copy in training and one in
+test. The model only has to remember.
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+import numpy as np
+from sklearn.model_selection import GroupKFold, cross_val_score, train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+rng = np.random.RandomState(1)
+X = rng.standard_normal((200, 5))      # noise
+y = rng.randint(0, 2, 200)             # random labels
+knn = KNeighborsClassifier(n_neighbors=1)
+
+def score(X, y):
+    X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=0)
+    return round(knn.fit(X_train, y_train).score(X_test, y_test), 2)
+
+print(score(X, y))                                        # 0.52
+X3, y3 = np.vstack([X, X, X]), np.concatenate([y, y, y])  # every row three times
+print(score(X3, y3))                                      # 1.0
+original = np.tile(np.arange(200), 3)                     # which row it was
+scores = cross_val_score(knn, X3, y3, groups=original, cv=GroupKFold(5))
+print(round(scores.mean(), 2))                            # 0.52
+```
+
+Perfect on random labels, only because of copies. **Near-duplicates** do the same
+and are harder to see: the same photo resized, the same article with a new
+headline, two sensor readings a millisecond apart. Remove them, or give each
+family of copies one group id and split by group.
+
+### Group leakage: the same person on both sides
+
+Say you have 20 X-ray images per patient and you want the model to work on **new
+patients**. A random split puts images of one patient on both sides. The model
+can learn "this is the shape of patient 7's ribs, and patient 7 was ill".
+
+The **group split** keeps all rows of a group on one side. The group is whatever
+will be new in real life: patient, user, shop, device, document.
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+import numpy as np
+from sklearn.model_selection import GroupKFold
+
+groups = ["ann", "ann", "bob", "cy", "bob", "dee", "ann"]
+for train, test in GroupKFold(n_splits=3).split(np.zeros(7), groups=groups):
+    print(train.tolist(), test.tolist())
+# [2, 3, 4, 5] [0, 1, 6]
+# [0, 1, 3, 5, 6] [2, 4]
+# [0, 1, 2, 4, 6] [3, 5]
+```
+
+All of ann's rows (0, 1, 6) are tested together. The scikit-learn guide says that
+each group lands in exactly one test fold, and that fold sizes can differ when
+group sizes do. In challenge 1 you write your own version with a rule that is
+fully spelled out.
+
+### Temporal leakage: training on the future
+
+If you will predict **next** week, then a test must look like next week. A random
+split lets the model train on Friday and be tested on Thursday. It knows things
+nobody could know on Thursday.
+
+A **time split** picks a cutoff: train on everything before it, test on
+everything from it on.
+
+```text
+time  ─────────────────────────────────────────────▶
+      [        train        ][ gap ][     test     ]
+                                    ▲
+                                  cutoff
+```
+
+Why the **gap**? Often a label needs time to be known. "Did this customer cancel
+within 30 days?" for a row dated 20 days before the cutoff depends on things that
+happen *after* the cutoff. Leave out at least the length of the label window, and
+longer if your features or errors stay related across time.
+
+scikit-learn's `TimeSeriesSplit` does this several times with a growing training
+window. Its `gap` is counted in **rows**, not in days:
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+import numpy as np
+from sklearn.model_selection import TimeSeriesSplit
+
+for train, test in TimeSeriesSplit(n_splits=3, test_size=2, gap=2).split(np.zeros(12)):
+    print(train.tolist(), test.tolist())
+# [0, 1, 2, 3] [6, 7]
+# [0, 1, 2, 3, 4, 5] [8, 9]
+# [0, 1, 2, 3, 4, 5, 6, 7] [10, 11]
+```
+
+It assumes your rows are already sorted by time. In challenge 1, your
+`time_split` takes real timestamps in any order, and the gap is a length of time.
+
+### Point-in-time correct features
+
+Splitting by time is not enough. Each **feature** must also be computed as it was
+known at the row's own prediction time. The SQL quest did this with
+`e.ts < label_ts` in the join.
+
+There is one more trap. A fact has **two** times: when it happened, and when your
+system *learned* it. A payment made on Monday may only reach your database on
+Wednesday. On Tuesday the model could not have used it.
+
+```python
+# plain Python
+payments = [
+    # (day it happened, day it reached the database, amount)
+    (1, 1, 10),
+    (3, 6, 50),   # arrived three days late
+    (4, 4, 5),
+    (8, 8, 99),
+]
+prediction_day = 5
+by_event = sum(a for happened, arrived, a in payments if happened < prediction_day)
+as_known = sum(a for happened, arrived, a in payments if arrived < prediction_day)
+print(by_event, as_known)   # 65 15
+```
+
+The honest feature is 15. Training with 65 would teach the model to rely on data
+it will not have.
+
+### Target encoding
+
+A column such as `postcode` has thousands of values. **Target encoding** replaces
+each category by the average label of that category: "customers from postcode X
+bought 12 percent of the time".
+
+The danger: if a row's own label is part of that average, the feature contains
+the answer. With a category that appears once, the "average" **is** the label.
+
+```python
+# plain Python
+ids = ["u1", "u2", "u3", "u4"]
+bought = [1, 0, 1, 0]
+encoded = [sum(t for c, t in zip(ids, bought) if c == i) / ids.count(i) for i in ids]
+print(encoded)   # [1.0, 0.0, 1.0, 0.0]   exactly the target
+```
+
+The cure is **out-of-fold** encoding (also called cross fitting): cut the
+training rows into folds, and encode each row using only the labels from *other*
+folds. scikit-learn's `TargetEncoder` does this in `fit_transform`, and its guide
+warns against `fit(X, y).transform(X)` on the training data:
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+import numpy as np
+from sklearn.model_selection import KFold
+from sklearn.preprocessing import TargetEncoder
+
+rng = np.random.RandomState(0)
+user_id = np.arange(200).reshape(-1, 1)     # every row has its own id
+bought = rng.randint(0, 2, 200)             # coin-flip target
+
+leaky = TargetEncoder(smooth=0.0).fit(user_id, bought).transform(user_id)
+print(np.allclose(leaky.ravel(), bought))   # True: the feature IS the answer
+
+cv = KFold(5, shuffle=True, random_state=0)
+safe = TargetEncoder(smooth=0.0, cv=cv).fit_transform(user_id, bought)
+print(np.allclose(safe.ravel(), bought))    # False
+print(safe.min().round(3), safe.max().round(3))   # 0.488 0.525
+```
+
+`smooth=0.0` turns off smoothing so the leak is easy to see. Smoothing pulls rare
+categories toward the overall mean. It helps, but it is not a replacement for
+cross fitting.
+
+For the **test** rows and for production, you encode with numbers learned from
+all of the training data. That is fine, because those rows' labels played no part.
+
+<Callout type="warn" title="Do not use one fold per row">
+Leave-one-out sounds extra safe, but with a yes/no target and one shared
+category it leaks backwards: a row with label 1 gets a slightly *lower* average
+(one 1 was removed) than a row with label 0. A flexible model can read the
+answer from that tiny difference. Use a handful of folds.
+</Callout>
+
+### Tuning on the test set, and nested cross-validation
+
+You try 50 settings, score each on the test set and report the best score. Every
+single model was trained without the test rows. And the number is still too high,
+because **you** used the test set to choose. The best of 50 noisy scores is
+partly just the luckiest one.
+
+```python
+# plain Python
+import random
+
+random.seed(0)
+labels = [random.randint(0, 1) for _ in range(100)]
+scores = []
+for model in range(200):                      # 200 models that only guess
+    guesses = [random.randint(0, 1) for _ in range(100)]
+    scores.append(sum(g == t for g, t in zip(guesses, labels)))
+print(sum(scores) / len(scores), max(scores))   # 49.21 59
+```
+
+The average guesser gets about 49 out of 100. The "winner" gets 59. On new
+questions it would be back to about 50, because it only ever guesses.
+
+The rule: **choose on validation data, report on test data.** With little data,
+use **nested cross-validation**. An *inner* loop picks the settings using only
+the outer training part. An *outer* loop scores that whole procedure on folds it
+never saw.
+
+```text
+outer fold 1:  [ test ][ training: inner folds choose the settings ]
+outer fold 2:  [ train ][ test ][ train, with inner folds again    ]
+...
+```
+
+scikit-learn's own example on the iris data found the non-nested score higher
+than the nested one by about 0.008 on average. That is small there. The page says
+the size of the effect depends mainly on the dataset size and the stability of
+the model.
+
+### Which split should I use?
+
+| Split | How it works | Use it when | It does not protect against |
+|---|---|---|---|
+| Random | Shuffle, cut | Rows are independent of each other | Groups, time, duplicates |
+| Stratified | Random, but each part keeps the class mix | A class is rare | Groups, time |
+| Group | All rows of a group stay together | New users, patients or devices will arrive | Time |
+| Time-based, with a gap | Past for training, later for testing | You predict the future | A user seen before the cutoff and again after it |
+
+Stratifying matters when data is sorted or the class is rare. With 10 positives
+among 100 rows listed first, plain 5-fold splitting without shuffling put all 10
+positives in the first test fold and none in the other four. `StratifiedKFold`
+put 2 in each (my run, scikit-learn 1.10.0).
+
+You can need two at once. "Next month, for customers we have never seen" needs a
+time split **and** a group split.
+
+Ask one question: **how will the model meet new data?** Make the test look like
+that.
+
+### Pipelines are the cure
+
+You could remember every rule by hand. It is better to make mistakes impossible.
+A **pipeline** is one object that holds the preparation steps and the model.
+Calling `fit` fits each step on the data you pass. Calling `predict` only applies
+what was learned.
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+from sklearn.datasets import make_classification
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import GridSearchCV, cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
+
+X, y = make_classification(n_samples=300, random_state=0)
+pipe = make_pipeline(SimpleImputer(), StandardScaler(), SVC())
+search = GridSearchCV(pipe, {"svc__C": [0.1, 1, 10]}, cv=3)   # inner loop
+scores = cross_val_score(search, X, y, cv=5)                   # outer loop
+print(round(scores.mean(), 3))   # 0.947
+```
+
+In every fold, the imputer, the scaler and the model are fitted again on that
+fold's training rows. The scikit-learn guide recommends exactly this to avoid
+leaking statistics from held-out data.
+
+**A pipeline cannot fix everything.** It does not know that a column was written
+after the outcome, or that two rows are the same patient. Those need you.
+
+---
+
+## L3. Build it
+
+Two challenges, both plain Python.
+
+1. **`leak-free-splits`**. Write `time_split(times, cutoff, gap=0)` and
+   `group_k_fold(groups, k)`. You decide nothing by chance: the contract says
+   exactly where rows at the edges go, and which fold gets which group.
+2. **`train-only-preprocessing`**. Write `fit_scaler`, `transform` and
+   `out_of_fold_target_encode`. One test builds a feature that matches the target
+   perfectly when you cheat, and checks that your version does not.
+
+The shape to remember for challenge 2 is **fit, then apply**:
+
+```python
+# plain Python
+train = [10, 20, 30]
+test = [100, 200]
+
+mean = sum(train) / len(train)                  # learned from train only
+std = (sum((x - mean) ** 2 for x in train) / len(train)) ** 0.5
+
+print([round((x - mean) / std, 2) for x in test])   # [9.8, 22.05]
+```
+
+Those numbers are large, and that is correct. The test values really are far from
+anything seen in training. Scaling the test set with its own mean would hide it.
+
+---
+
+## L4. Production reality
+
+### How to spot a leak
+
+| Warning sign | What to do |
+|---|---|
+| The score is far better than similar work, or near perfect on a hard problem | Assume a leak until you have looked |
+| One feature carries most of the model | Ask who writes that column, and when |
+| A feature is empty or has a default value in live data | Check whether it is only filled after the outcome |
+| An id, a row number or a file name helps | It is probably encoding where or when the data came from |
+| Great offline, poor live | Compare the live feature values with the training ones |
+
+Kaufman and colleagues suggest three ways to look: explore the raw data for
+surprises, examine a fitted model for surprising behaviour, and test early on
+real, new data. All three need someone who knows what a believable result looks
+like.
+
+### Adversarial validation, at a glance
+
+A trick to ask "do my train and test rows look different?" Throw away the real
+label. Label each row `0` if it came from training and `1` if it came from test.
+Train a classifier to tell them apart. An AUC near 0.5 means it cannot. A high
+AUC means something differs, and the features it relies on show you where.
+
+```python
+# NOT RUNNABLE HERE: scikit-learn is not loaded in this site's browser runner.
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+
+rng = np.random.RandomState(0)
+train = np.column_stack([rng.normal(0, 1, 1000), rng.normal(0, 1, 1000)])
+test = np.column_stack([rng.normal(0, 1, 1000), rng.normal(2, 1, 1000)])  # column 1 moved
+X = np.vstack([train, test])
+is_test = np.r_[np.zeros(1000), np.ones(1000)]
+
+cv = StratifiedKFold(5, shuffle=True, random_state=0)
+for column in (0, 1):
+    auc = cross_val_score(LogisticRegression(), X[:, [column]], is_test, cv=cv, scoring="roc_auc")
+    print(column, round(auc.mean(), 2))
+# 0 0.47
+# 1 0.92
+```
+
+This finds a **difference**, not necessarily a leak. In a time split some change
+over time is normal. It is a competition-world habit, and I have not found a
+single primary source that defines it, so treat the name as informal
+(TODO-VERIFY).
+
+### Train/serve skew
+
+Google's *Rules of Machine Learning* defines **training-serving skew** as a
+difference between performance during training and during serving. It names three
+causes: data handled differently in the two pipelines, data that changes between
+training and serving, and a feedback loop between the model and the system.
+
+Leakage and skew are cousins. In both, the model learned from values it will not
+get in real life. Habits that help, from the same guide:
+
+- **Log the features actually used at prediction time**, and train from those
+  logs (Rule 29). A logged value cannot contain the future, because the future
+  had not happened when you wrote it down.
+- **Reuse the same code** to prepare data for training and serving (Rule 32).
+- **Test on data from after the training period** (Rule 33).
+- If you join to a table that changes, the values can differ between training and
+  serving. Logging them at serving time is the simplest fix (Rule 31).
+
+### Feature stores, at a glance
+
+A **feature store** is a system that keeps feature definitions and their history,
+so training and serving read the same thing. One job it does is the
+**point-in-time join**: for each training row, it looks backward from that row's
+timestamp for the feature value that was current then. Feast's documentation
+describes this, including a time-to-live that limits how far back it looks, and
+an option to ignore values that were only *created* after the row's time (the
+late-arrival trap above).
+
+You do not need a feature store to be correct. A careful SQL join does the same
+job for a small project.
+
+### A leakage checklist
+
+Before you believe a score:
+
+1. For every feature: when is it written, and is that before the prediction?
+2. Are there duplicate or near-duplicate rows? Which side are they on?
+3. What is the unit that will be new in real life? Is it on one side only?
+4. Does time matter? Is every training row older than every test row, with a gap
+   as long as the label window?
+5. Does anything with a `fit` see validation or test rows? (Scaling, filling,
+   selecting, encoding, oversampling, vocabulary building.)
+6. How many times did anyone look at the test score before the final number?
+7. Which feature matters most, and does that make sense to someone who knows the
+   subject?
+8. What is the baseline, and is the improvement believable?
+
+### Review a dataset before modelling
+
+Spend an hour with the data before the first model:
+
+- Write one sentence: "At *this moment*, we predict *this*, using only what we
+  know then."
+- Ask the people who create the data how each column gets filled.
+- Count rows per user, per day and per label. Look for surprises.
+- Compare the missing-value rate of each column between the two label values. A
+  column that is missing only for one class is suspicious.
+- Decide the split and write it down **before** seeing any score.
+
+Kapoor and Narayanan surveyed research fields that had adopted machine learning,
+and found leakage problems reported in 17 fields, affecting 329 papers. In their
+own case study on predicting civil wars, every paper that claimed complex models
+beat logistic regression failed to reproduce once the leaks were fixed. They
+propose **model info sheets**, where authors must argue why the train and test
+data are cleanly separated, why each feature is legitimate and why the test data
+matches the claim. Those are good questions for your own projects too.
+
+---
+
+## L5. Frontier
+
+A map, not a manual. This area moves fast, so check current work before you
+depend on a detail.
+
+**Benchmark contamination.** Large language models are trained on huge amounts of
+public text, and public benchmarks are public text. A survey by Cheng, Chang and
+Wu defines data contamination as unintended overlap between training and test
+data, and warns that it can inflate measured performance. It is train-test
+contamination again, at web scale, and often nobody outside the model's builder
+can inspect the training data.
+
+**One way to test for it.** Zhang and colleagues wrote a fresh set of grade-school
+maths problems, GSM1k, designed to be like the well-known GSM8k benchmark. They
+report accuracy drops of up to 8% for some leading models on the new set, signs
+of overfitting in several model families, and also that many frontier models
+showed minimal signs of it. That is one study, on one benchmark, with the models
+available in 2024. Do not stretch it to every model or every test.
+
+**Private test sets.** One defence is to keep the questions and answers secret
+and let people submit models or predictions to be scored. It helps against
+training on the answers, but you must trust whoever holds them. Ishida,
+Lodkaew and Yamane point out that repeated submissions still allow overfitting
+to the hidden set through the scores that come back. You have seen that before:
+it is tuning on the test set.
+
+**What you can do.** Keep your own small set of test cases that you never publish
+and never paste into a training set. Write new ones now and then. Treat a public
+leaderboard number as a hint, not as proof it will work for your task.
+
+Questions to carry forward: how can anyone prove a model never saw a question?
+How do you build a test that stays fresh? Later realms on LLM fundamentals and
+evaluation come back to these.
+
+---
+
+## Game
+
+No mini-game yet for this quest. For practice, pick a public dataset you are
+allowed to use. For each column, write down when its value would be known. Then
+say which split you would use, and why, before you train anything.

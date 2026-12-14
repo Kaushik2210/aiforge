@@ -82,3 +82,9 @@ items:
   - quest: sql-and-postgres
     claim: "Hedged and unverified statements that remain: SQLite RETURNING from 3.35, date type and concurrency rows of the SQLite versus PostgreSQL table, warehouse product names, SQL on S3 and other object storage by engine. Resolved by review on 2026-12-09: Codd citation (Crossref), pgvector limits (README), IS DISTINCT FROM in SQLite 3.39.0 (release notes), PostgreSQL 12 CTE inlining (release notes), boolean type and DISTINCT ON (docs)"
     verifiedOn: 2026-12-09
+  - quest: data-leakage-and-splits
+    claim: "Leakage sources and behaviours cited: scikit-learn 1.10.0 pages (common pitfalls, cross-validation, TimeSeriesSplit gap, pipelines, TargetEncoder cross fitting, nested cross-validation example with its 0.008 average difference), Kaufman, Rosset and Perlich KDD 2011, Kapoor and Narayanan arXiv 2207.07048 (17 fields, 329 papers, civil war case study), Google Rules of Machine Learning (skew, Rules 29, 31, 32, 33), Feast point-in-time joins page; sample outputs I ran with scikit-learn 1.10.0, NumPy 2.5.5 and Python 3.13.7 on Windows"
+    verifiedOn: 2026-12-11
+  - quest: data-leakage-and-splits
+    claim: "LLM benchmark contamination, from abstracts only: Cheng, Chang and Wu survey (arXiv 2502.14425), Zhang et al. GSM1k (arXiv 2405.00332: drops of up to 8%, many frontier models with minimal signs, models of 2024), Ishida, Lodkaew and Yamane (arXiv 2505.18102: private test sets still permit overfitting through feedback). Hedged and unverified: no primary source was read for the term adversarial validation; this area moves quickly"
+    verifiedOn: 2026-12-11

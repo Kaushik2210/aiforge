@@ -1,0 +1,28 @@
+- { id: c-leakage-def, front: "Leakage in one sentence?", back: "Information that will not be there at prediction time was used to build or test the model, so the score is too good." }
+- { id: c-no-time-machine, front: "What is the 'no time machine' rule?", back: "A feature is only allowed if you could observe it at the moment you have to predict." }
+- { id: c-target-leak, front: "What is target leakage?", back: "A feature contains the label or is caused by it, such as a cancellation reason when predicting cancellation." }
+- { id: c-contamination, front: "What is train-test contamination?", back: "Test rows influence training, for example by scaling, filling, selecting features or oversampling before the split." }
+- { id: c-order, front: "What comes first, splitting or preprocessing?", back: "Splitting. Then fit each step on the training rows and apply it to the others." }
+- { id: c-selection, front: "Why is feature selection before splitting so bad?", back: "It uses the labels, so it picks columns that happen to match the test labels. Even pure noise can then score well." }
+- { id: c-oversample, front: "When do you oversample a rare class?", back: "After splitting, on the training rows only." }
+- { id: c-duplicates, front: "How do duplicates leak?", back: "One copy lands in training and one in test, so the model only has to remember. Remove them or keep each family in one group." }
+- { id: c-group-leak, front: "What is group leakage?", back: "Rows from the same person, patient or device are on both sides, so the model can recognise them." }
+- { id: c-group-split, front: "When do you use a group split?", back: "When the model must work for new groups, such as users or patients it has never seen." }
+- { id: c-random, front: "When is a random split fine?", back: "When rows are independent: no shared groups, no time order that matters, no copies." }
+- { id: c-stratified, front: "What does stratified splitting keep?", back: "The share of each class in every part. Useful when a class is rare." }
+- { id: c-time-split, front: "What is a time-based split?", back: "Train on rows before a cutoff, test on rows from the cutoff on." }
+- { id: c-gap, front: "Why put a gap before the test period?", back: "So that label windows and closely related rows from training do not reach into the test period." }
+- { id: c-pit, front: "What does point-in-time correct mean?", back: "Each feature has the value that was known at that row's prediction time, allowing for data that arrived late." }
+- { id: c-target-enc, front: "What is target encoding?", back: "Replacing a category by the average target of that category." }
+- { id: c-oof, front: "What is out-of-fold target encoding?", back: "Each row is encoded using only the targets of rows in other folds, so it never sees its own answer." }
+- { id: c-test-tuning, front: "Why not tune on the test set?", back: "The chosen model is then the one that happened to fit the test rows, so its score is too high." }
+- { id: c-nested, front: "What is nested cross-validation?", back: "An inner loop chooses settings on the outer training part, and an outer loop scores that whole procedure on unseen folds." }
+- { id: c-pipeline, front: "How does a pipeline prevent leakage?", back: "Cross-validation refits every step on each training fold, so held-out rows never shape the preprocessing." }
+- { id: c-pipeline-limit, front: "What can a pipeline not catch?", back: "Columns written after the outcome, and the same person on both sides unless you split by group." }
+- { id: c-detect, front: "Three signs of a leak?", back: "A score that is too good, one feature doing most of the work, and a big drop between offline and live results." }
+- { id: c-adversarial, front: "What is adversarial validation?", back: "Train a classifier to tell training rows from test rows. AUC near 0.5 means they look alike, a high AUC shows where they differ." }
+- { id: c-skew, front: "What is training-serving skew?", back: "Performance differs between training and serving, for example because features are computed differently or the data changed." }
+- { id: c-log-features, front: "Why log features at prediction time?", back: "Training from the logs uses exactly what the model saw, so it cannot contain the future." }
+- { id: c-feature-store, front: "What does a feature store help with?", back: "One shared definition of features for training and serving, with point-in-time joins over their history." }
+- { id: c-contam-llm, front: "What is benchmark contamination?", back: "Test questions of a benchmark are in a model's training data, so its score can be inflated." }
+- { id: c-private-test, front: "What do private test sets help with, and what not?", back: "They make training on the answers harder, but you must trust the holder, and many submissions can still overfit to the scores." }
