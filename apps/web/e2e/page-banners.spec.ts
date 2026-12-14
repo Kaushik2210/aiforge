@@ -7,7 +7,9 @@ test("the dashboard, a quest and the skills page each show one 3D strip, hidden 
     await page.goto(route);
     await expect(banner(page), route).toHaveAttribute("aria-hidden", "true");
     await expect(page.locator(".page-banner canvas"), route).toHaveCount(1);
-    expect(await page.locator("canvas").count(), `${route}: only one WebGL canvas`).toBe(1);
+    // the code editor (Monaco) draws on its own 2D canvases; count only the others
+    const sceneCanvases = await page.evaluate(() => [...document.querySelectorAll("canvas")].filter((c) => !c.closest(".monaco-editor")).length);
+    expect(sceneCanvases, `${route}: only one WebGL canvas`).toBe(1);
   }
 });
 
