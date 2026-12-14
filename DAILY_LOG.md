@@ -888,3 +888,25 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 3: data leakage and splits, the last Realm 3 quest.
+
+## Day 37: Realm 3 is complete, Data leakage and splits; crazier animations
+
+What shipped
+- Quest `data-leakage-and-splits` (Realm 3, fourth and last planned quest): L1 to L5 lesson with Mira, 18 quiz items (4 predict-output, 3 spot-bug), 28 cards, 10 interview questions, 9 mistakes, 13 sources, boss. Covers target leakage, train-test contamination, duplicates, group and time leakage, out-of-fold target encoding, nested cross-validation, detection, pipelines, train/serve skew and LLM benchmark contamination. The 99 percent churn story is labelled as made up; scikit-learn samples are marked not runnable here and were run on scikit-learn 1.10.0.
+- Challenges: `leak-free-splits` (time_split with a gap, group_k_fold with a stated assignment rule; 24 mutants caught) and `train-only-preprocessing` (fit_scaler, transform, out_of_fold_target_encode; 24 mutants caught). Realm 3 counts 4 quests.
+- The four earlier lessons that called this quest "planned" now link to it; the pandas lesson also linked to the SQL quest instead of calling it planned.
+- Animations (pushed earlier today): camera fly-in, spark trail, ripples and halo in the 3D hero; a letter-by-letter headline; 3D section entrances, realm cards flying in and a scroll-speed skew; cards that tilt toward the mouse with a glare and magnetic buttons, all off for reduced motion, Focus mode and effects Off. A real phone overflow bug (1,341 px sideways scroll from sections waiting in their tilted pose) was fixed with overflow-x: clip on main.
+
+Sources: scikit-learn 1.10 (pitfalls, cross-validation, TimeSeriesSplit, Pipeline, TargetEncoder, nested CV example), Kaufman, Rosset and Perlich (KDD 2011), Kapoor and Narayanan (arXiv 2207.07048), Google Rules of ML, Feast point-in-time joins, three arXiv abstracts on LLM contamination.
+
+Review
+- The separate reviewer agent ran out of usage twice, so I reviewed the quest myself (I did not write it). 14 new wrong solutions were all caught; correct alternative implementations of both challenges pass (no over-specified tests). The 17 fields / 329 papers figure matches the Kapoor and Narayanan abstract, and the 0.008 nested CV difference matches the scikit-learn example (0.007581). Every library sample is marked not runnable. Quiz answers spread 5/4/4/5.
+- The runner integration tests now allow 30 s each (slow mutants failed the 5 s default on a loaded machine). Two pointer tests waited too little or pointed at a rounded corner; both fixed.
+- Checks: verify green, build green, e2e 134 of 135 then the pointer spec 20 of 20 after its fixes.
+
+TODO-VERIFY / not done
+- Adversarial validation has no primary source read (hedged). LLM contamination sources were read as abstracts only.
+- Local pnpm 12.18.0 is still broken on this machine; use `npx -y pnpm@12.18.0` or set npm_config_manage_package_manager_versions=false.
+
+Tomorrow
+- Realm 3 is built. Next: Realm 4 (Backpropagation) or polish.
