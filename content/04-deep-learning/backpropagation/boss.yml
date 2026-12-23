@@ -1,0 +1,21 @@
+id: backpropagation-boss
+passMark: 0.8
+timeLimitSeconds: 1800
+quizItems:
+  - shape-of-dw
+  - dense-dw-rule
+  - bias-gradient-sum
+  - predict-relu-backward
+  - predict-tanh-backward
+  - predict-mean-loss-gradient
+  - spot-bug-tanh-input
+  - spot-bug-update-early
+  - spot-bug-no-max-trick
+  - he-init-relu
+challenges:
+  - dense-backward
+  - train-tiny-mlp
+interleaveFrom:
+  - derivatives-and-gradients
+  - gradient-descent
+  - linear-algebra

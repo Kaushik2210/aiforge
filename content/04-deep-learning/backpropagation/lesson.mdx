@@ -1,0 +1,510 @@
+---
+id: backpropagation
+title: Backpropagation
+realm: 4
+zone: Deep learning foundations
+prerequisites: [gradient-descent, linear-algebra]
+estimatedMinutes: 170
+verifiedOn: 2026-12-23
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "Backpropagation is the chain rule applied to a whole network, from the loss back to the inputs, reusing every intermediate result. One forward pass and one backward pass give the gradient of the loss with respect to every parameter."
+  - "Every gradient has the same shape as the thing it is the gradient of. dW has the shape of W, db the shape of b, dX the shape of X. Checking shapes is the fastest way to catch a backward bug."
+  - "Each layer only needs a local rule. For Y = X W + b: dX = dY W^T, dW = X^T dY, db = the column sums of dY. For element-wise activations, multiply the incoming gradient by the local slope."
+  - "Softmax followed by cross-entropy has the very simple gradient (softmax - one_hot) / n for a mean loss. Sigmoid with binary cross-entropy gives (p - y) / n in the same way."
+  - "The backward pass needs values from the forward pass (inputs, activations), so training keeps them in memory. That is why training uses far more memory than prediction."
+  - "Gradients are multiplied layer by layer, so they can shrink to nothing or blow up. Careful initialisation (Xavier/Glorot, He), ReLU-style activations and normalisation keep them in a usable range."
+coreComplexity:
+  - "A dense layer forward costs about n * d * m multiply-adds for a batch of n rows, d inputs and m outputs. Its backward computes dX and dW, each of the same size, so roughly twice the forward cost."
+  - "A whole training step (forward plus backward) is often quoted as about three forward passes. Treat it as a rule of thumb, not a law; it depends on the layers."
+  - "Memory for stored activations grows with batch size times depth times width. Parameters do not grow with the batch, activations do."
+  - "Numerical gradient checking needs two forward passes per parameter checked, so it is O(P) forward passes for P parameters. Use it on tiny models and a few entries, never in training."
+  - "Activation checkpointing stores fewer activations and recomputes the rest during backward. It trades extra compute (often about one more forward pass) for less memory."
+explainItBack:
+  prompt: "In 5 to 7 sentences, explain to a classmate how a two-layer network computes the gradient of its loss with respect to the first layer's weights. Use the words forward pass, backward pass, chain rule and shape, and say why the forward values must be kept."
+  rubric:
+    - "Says the forward pass computes and stores each layer's output, and the loss at the end."
+    - "Says the backward pass starts from the loss and multiplies by each layer's local derivative, layer by layer, which is the chain rule."
+    - "Gives at least one concrete rule, such as dW = X^T dY or multiplying by the activation slope, and says the result has the shape of W."
+    - "Explains that the local derivatives need the forward values (for example the layer input or the activation), so they are stored, which costs memory."
+miniGame: none-yet
+bossId: backpropagation-boss
+---
+
+# Backpropagation
+
+> **Realm 4, Deep Learning.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "Every mistake at the end of the path has a cause somewhere
+> behind you," Mira says. "Walk back with the lantern, and share the blame
+> fairly between every step."
+
+You already know two halves of this quest.
+[Gradient descent](/quests/gradient-descent/) told you what to do with a
+gradient: take a small step against it.
+[Derivatives and gradients](/quests/derivatives-and-gradients/) showed you how a
+program can find a gradient by walking a computation graph backwards (reverse
+mode). That quest built a graph of single numbers.
+
+This quest does the same thing for **whole layers**: matrices in, matrices out.
+That is what the word *backpropagation* means in practice. You will learn the
+backward rule for each common layer, how to use shapes to catch bugs, how to check
+a gradient numerically, and why deep networks need careful starting weights.
+
+<Callout type="note" title="Honest about the browser">
+The code editor on this site runs Python in your browser (Pyodide). It cannot run
+PyTorch or NumPy. Everything you run here is plain Python with matrices as lists of
+rows. That is slow, but every number is visible. PyTorch samples are read-only and
+marked *NOT RUNNABLE HERE*; try them on your own computer.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**The blame game.** A network makes a prediction and it is wrong by some amount:
+the loss. Which weight is to blame, and by how much? Backpropagation answers this
+for every weight at once. It starts at the loss and walks backwards. At each layer
+it asks one local question: "if my output changed a little, how would my inputs
+and weights have to share that change?"
+
+**Why it is worth it.** Imagine checking each weight separately: nudge it, run the
+whole network again, see how the loss moves. A model with a million weights would
+need a million extra runs for one step. Backpropagation gets all of those
+gradients from **one forward pass and one backward pass**. The *Dive into Deep
+Learning* chapter on backpropagation estimates the backward sweep at about up to
+twice the work of the forward pass, so a full training step is around three
+forward passes. That is a rule of thumb, but it explains why training big
+networks is possible at all.
+
+**A picture to keep.** Think of the network as a chain of machines on a conveyor
+belt. Going forward, each machine takes a box, changes it and passes it on, and
+writes down what it saw. Going backward, a note arrives saying "the final box was
+too heavy by this much". Each machine reads its own notes from the forward trip,
+works out how much of the problem came from its settings (the weight gradient) and
+how much came from the box it received (the input gradient), and passes the second
+part to the machine before it.
+
+The 1986 paper by Rumelhart, Hinton and Williams in *Nature* made this procedure
+famous. Its point was not only that it trains weights. Its abstract stresses that
+**hidden units**, which are neither input nor output, come to represent useful
+features of the task by themselves. That is the heart of deep learning.
+
+<Callout type="tip" title="Mira's rule of thumb">
+Forward: compute and remember. Backward: multiply by the local slope and pass it
+on. If you can say those two lines for a layer, you can write its backward pass.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### The chain rule, now with matrices
+
+For single numbers, if `y = f(u)` and `u = g(x)`, then
+`dy/dx = dy/du * du/dx`. For layers, the numbers become matrices, but the idea is
+the same: the gradient arriving from above is multiplied by a local derivative.
+
+We use one convention all quest long. A batch `X` has `n` rows (examples) and `d`
+columns (features). We write `dY` for "the gradient of the loss with respect to
+`Y`". The loss is always a single number.
+
+$$
+Y = X W + b, \quad X \in \mathbb{R}^{n \times d},\; W \in \mathbb{R}^{d \times m},\; b \in \mathbb{R}^{m}
+$$
+
+### Shapes are your debugging tool
+
+Here is the most useful sentence in this quest:
+
+> Every gradient has the shape of the thing it is the gradient of.
+
+The loss is one number. So `dW` must be `d x m` like `W`, `dX` must be `n x d`
+like `X`, and `db` must have length `m` like `b`. Now you can almost *derive* the
+rules by fitting shapes together, the way the Stanford CS231n notes suggest:
+
+| You want | Shape needed | What you have | Only way to fit |
+|---|---|---|---|
+| `dX` | `n x d` | `dY` is `n x m`, `W` is `d x m` | `dY W^T` |
+| `dW` | `d x m` | `X` is `n x d`, `dY` is `n x m` | `X^T dY` |
+| `db` | `m` | `dY` is `n x m` | sum `dY` over the `n` rows |
+
+Why is `db` a sum? The same bias is added to every row. A value that is used many
+times collects gradient from every use, and gradients from different uses add up.
+
+```python
+# plain Python
+n, d, m = 4, 3, 2
+print("dX:", (n, m), "times", (m, d), "->", (n, d))
+print("dW:", (d, n), "times", (n, m), "->", (d, m))
+```
+
+If the shapes do not fit, your formula is wrong. If they fit only for square
+matrices, your formula is probably wrong too: test with `d != m`.
+
+### A worked example by hand
+
+A tiny network: two inputs, two hidden ReLU units, one output, no biases (to keep
+the arithmetic short), and the loss `0.5 * (y - t) ** 2`.
+
+- Input `x = [1, 2]`, target `t = 3`.
+- `W1 = [[0.5, -1], [0.25, 0.5]]` (2 x 2), `W2 = [2, 3]` (one weight per hidden unit).
+
+**Forward.**
+
+- `z1 = x W1 = [1*0.5 + 2*0.25, 1*(-1) + 2*0.5] = [1.0, 0.0]`
+- `a1 = relu(z1) = [1.0, 0.0]`
+- `y = 1.0*2 + 0.0*3 = 2.0`, so `loss = 0.5 * (2 - 3) ** 2 = 0.5`
+
+**Backward.** Start with `dy = y - t = -1`.
+
+- Output weights: `dW2 = a1 * dy = [-1, 0]`. The second hidden unit was off, so
+  its weight gets no blame.
+- Into the hidden layer: `da1 = W2 * dy = [-2, -3]`.
+- Through ReLU: keep the gradient where `z1 > 0`. `z1[1]` is **exactly 0**, and
+  our convention gives gradient 0 there, so `dz1 = [-2, 0]`.
+- First layer: `dW1[i][j] = x[i] * dz1[j]`, so `dW1 = [[-2, 0], [-4, 0]]`.
+
+Check one entry numerically: nudge `W1[0][0]` up and down by `1e-5` and divide the
+change in loss by `2e-5`.
+
+```python
+# plain Python
+x, W2, t = [1.0, 2.0], [2.0, 3.0], 3.0
+
+def loss_of(w00):
+    z = [x[0] * w00 + x[1] * 0.25, x[0] * -1.0 + x[1] * 0.5]
+    a = [max(0.0, v) for v in z]
+    return 0.5 * (a[0] * W2[0] + a[1] * W2[1] - t) ** 2
+
+h = 1e-5
+print(round((loss_of(0.5 + h) - loss_of(0.5 - h)) / (2 * h), 6))   # -2.0
+```
+
+It agrees with `dW1[0][0] = -2`. Try the same for `W1[0][1]` and you get `-1.5`,
+not `0`. That is not a bug in the rule: `z1[1]` sits exactly on ReLU's corner,
+and the nudge crosses it. The CS231n notes warn about these *kinks*.
+
+<Step prompt="why does dW1 have the shape 2 x 2, and why is its second column all zeros?">
+`dW1` has the shape of `W1`, which is 2 inputs by 2 hidden units. Each column
+belongs to one hidden unit. The second hidden unit had `z1 = 0`, so ReLU passed no
+gradient back to it, and every weight feeding it gets 0.
+</Step>
+
+### Backward rules for common layers
+
+Write `g` for the gradient arriving from above. All of these work entry by entry,
+except the matrix product and softmax.
+
+| Layer (forward) | Backward | What it needs from forward |
+|---|---|---|
+| `Y = X W + b` | `dX = dY W^T`, `dW = X^T dY`, `db = column sums of dY` | `X` and `W` |
+| `A = relu(Z)` | `dZ = g` where `Z > 0`, else `0` | `Z` (or `A`) |
+| `A = tanh(Z)` | `dZ = g * (1 - A ** 2)` | `A` |
+| `A = sigmoid(Z)` | `dZ = g * A * (1 - A)` | `A` |
+| softmax + cross-entropy | `dlogits = (softmax - one_hot) / n` | the softmax output |
+
+Notice that tanh and sigmoid are written with their **output** `A`. That is
+convenient, because `A` is already stored. It is also a classic bug: passing the
+pre-activation `Z` into a formula that expects `A`.
+
+**ReLU at exactly 0.** ReLU has a corner at 0, so it has no ordinary derivative
+there. Libraries pick a value. The PyTorch autograd notes list ReLU at 0 as a
+non-differentiable point and describe the rules they follow in such cases. This
+repository's own `minitorch` library uses 0 at 0 and says it matches PyTorch. We
+use 0 too, and our tests check it. In real training, landing exactly on 0 is rare
+unless inputs are exactly 0 (for example, padding).
+
+### Softmax with cross-entropy: why the gradient is so simple
+
+For one row of logits `z`, the softmax is `p[c] = exp(z[c]) / sum(exp(z))`, and the
+loss for the correct class `y` is `-log(p[y])`. Write the loss as
+`log(sum(exp(z))) - z[y]`. Take the derivative with respect to `z[c]`:
+
+- the first part gives `exp(z[c]) / sum(exp(z)) = p[c]`,
+- the second part gives `1` only when `c == y`.
+
+So the gradient is `p - one_hot(y)`. All the messy fractions cancel. For a batch
+with a **mean** loss, divide by `n`.
+
+```python
+# plain Python
+import math
+
+logits = [2.0, 1.0, 0.1]
+top = max(logits)
+e = [math.exp(z - top) for z in logits]
+p = [v / sum(e) for v in e]
+print([round(v, 3) for v in p])                                    # [0.659, 0.242, 0.099]
+print([round(v - (1 if c == 0 else 0), 3) for c, v in enumerate(p)])   # [-0.341, 0.242, 0.099]
+```
+
+The correct class (0) gets a negative gradient, so gradient descent pushes its
+logit up. The others are pushed down in proportion to how much probability they
+stole. The gradient row always sums to 0.
+
+**The max trick.** `math.exp(1000)` overflows. Subtracting the row maximum before
+`exp` changes nothing in the probabilities (it cancels in the fraction) and keeps
+every exponent at 0 or below.
+
+```python
+# plain Python
+import math
+
+try:
+    math.exp(1000)
+except OverflowError as err:
+    print("OverflowError:", err)         # OverflowError: math range error
+
+row = [1000.0, 1001.0]
+top = max(row)
+e = [math.exp(z - top) for z in row]
+print([round(v / sum(e), 4) for v in e])  # [0.2689, 0.7311]
+```
+
+### Batches, the mean and the 1/n
+
+Most losses are a **mean** over the batch. That puts a `1/n` into the gradient,
+and it should appear **exactly once**: usually inside `dlogits` at the very end.
+After that, the layer rules are plain sums (`X^T dY`, column sums of `dY`).
+
+Two common mistakes: forgetting the `1/n` (the gradient grows with the batch size,
+so the right learning rate depends on the batch), or dividing again inside each
+layer (the gradient shrinks by `n` per layer). Our challenge pins this down: the
+loss is a mean, `dlogits` has the `1/n`, and `dense_backward` does not divide.
+
+### Gradient checking
+
+A numerical gradient nudges one number and watches the loss:
+
+$$
+\frac{\partial L}{\partial w} \approx \frac{L(w + h) - L(w - h)}{2h}
+$$
+
+The CS231n notes give practical advice. Use this *centred* formula, not the one-
+sided one; it is much more accurate. Compare with a **relative** error, and they
+give rough thresholds: above about `1e-2` is probably wrong, below about `1e-7` is
+good. Use double precision (Python floats are). Check a few entries of every
+parameter, biases included. Watch out for kinks such as ReLU at 0. And turn off
+randomness such as dropout while you check.
+
+<Callout type="warn" title="Gradient checks are for debugging only">
+Each checked entry costs two full forward passes. Check a tiny model, then switch
+the check off. Never use numerical gradients to train.
+</Callout>
+
+### Vanishing and exploding gradients
+
+In a deep network, the gradient reaching the first layer is a **product** of many
+layer factors: one weight matrix and one activation slope per layer. A product of
+many numbers below 1 shrinks fast, and a product of many numbers above 1 grows
+fast.
+
+Sigmoid makes the shrinking case easy to see. Its slope is at most `0.25`.
+
+```python
+# plain Python
+print(0.25 ** 10)    # 9.5367431640625e-07
+```
+
+Ten sigmoid layers can scale the gradient by less than one millionth, before the
+weights even join in. The *Dive into Deep Learning* chapter on numerical stability
+runs a 10-layer experiment like this and finds tiny first-layer gradients for
+sigmoid, and either vanishing or exploding ones for ReLU with a badly chosen
+weight scale.
+
+What helps:
+
+- **ReLU-style activations.** Their slope is exactly 1 where they are active, so
+  they do not shrink the gradient on their own.
+- **Good initial weights.** Glorot and Bengio (2010) studied why deep networks
+  with sigmoid units trained badly and proposed scaling the random starting weights
+  by the layer sizes. *Xavier* (or *Glorot*) initialisation uses a variance of
+  `2 / (n_in + n_out)`; the uniform version draws from
+  `[-a, a]` with `a = sqrt(6 / (n_in + n_out))`. He et al. (2015) derived a version
+  for rectifiers: variance `2 / n_in`. Both aim to keep the size of signals and
+  gradients roughly the same from layer to layer.
+- **Never start all weights equal.** If every hidden unit starts the same, they all
+  get the same gradient and stay identical forever: the layer acts like one unit.
+  Random starting weights break this *symmetry*. Biases can start at 0.
+- **Normalisation layers** (such as batch normalisation) and **residual
+  connections** also help; later quests cover them.
+
+### Memory: the forward pass is remembered
+
+Look back at the table of rules. `dW = X^T dY` needs `X`, the layer's input.
+`tanh` needs its output `A`. So the forward pass must **store** these values until
+the backward pass uses them. The *Dive into Deep Learning* backpropagation chapter
+points out that for its small example network, these stored values already
+outnumber the parameters, and that they grow with batch size and depth. During
+prediction there is no backward pass, so each activation can be thrown away as soon
+as the next layer has used it. That is why training needs much more memory than
+prediction.
+
+### How PyTorch does it for you
+
+In PyTorch you only write the forward pass. The PyTorch autograd notes describe
+autograd as a reverse-mode system: while your code runs, it records a graph of the
+operations, each saving what its backward step will need; calling `backward()` walks
+that graph from the loss back to the leaves and adds the result into each
+parameter's `.grad`. The graph is rebuilt on every run, so ordinary Python `if` and
+`for` statements can change it.
+
+```python
+# NOT RUNNABLE HERE: PyTorch is not loaded in this site's browser runner.
+import torch
+
+X = torch.tensor([[0.5, -1.2], [2.0, 0.3]])
+W = torch.tensor([[0.1, -0.4], [-0.6, 0.35]], requires_grad=True)
+b = torch.zeros(2, requires_grad=True)
+labels = torch.tensor([1, 0])
+
+logits = X @ W + b
+loss = torch.nn.functional.cross_entropy(logits, labels)  # a mean by default
+loss.backward()
+print(W.grad.shape, b.grad.shape)   # the shapes of W and b
+
+# the same rule you will write by hand:
+p = torch.softmax(logits.detach(), dim=1)
+dlogits = (p - torch.nn.functional.one_hot(labels, 2)) / 2
+print(torch.allclose(W.grad, X.T @ dlogits))
+```
+
+Two habits follow from "adds into `.grad`": gradients **accumulate** until you zero
+them (`optimizer.zero_grad()`), and changing a saved tensor in place can make
+backward fail with an error about versions. The notes describe a version counter
+that catches this.
+
+**Where minitorch fits.** This repository has its own tiny library,
+`packages/minitorch`. It is pure Python (no NumPy), so it runs in the browser. It
+does the same job as PyTorch autograd on a small scale: each operation records a
+small backward function, `backward()` walks the graph once, gradients accumulate
+until `zero_grad()`, and it ships a gradient checker. In this quest you write the
+**layer rules** by hand; minitorch is what you get when those rules are attached
+to every operation automatically. Karpathy's *micrograd* is a well-known even
+smaller version of the same idea, for single numbers; read it for fun.
+
+---
+
+## L3. Build it
+
+Two challenges, both plain Python with matrices as lists of rows.
+
+1. **`dense-backward`**. Write `dense_forward`, `dense_backward`,
+   `relu_backward`, `tanh_backward` and `softmax_cross_entropy`. The tests compare
+   your gradients with central differences, check shapes and errors, feed in logits
+   like 1000 and 1001, and make sure you never change your inputs.
+2. **`train-tiny-mlp`**. Train a 2-3-1 network (tanh hidden layer, sigmoid output,
+   mean binary cross-entropy) on XOR, from fixed starting weights. The tests check
+   one step against values computed separately, check that the loss goes down, and
+   check that after 2000 steps all four XOR points are right.
+
+For challenge 2 you need one more shortcut: for a sigmoid output `p` with binary
+cross-entropy, the gradient with respect to the logit is `p - y` (divide by `n`
+for a mean), just like softmax with cross-entropy.
+
+<Callout type="tip" title="Update after, not during">
+In `train_step`, compute **every** gradient first, then build the new weights. If
+you update `W2` and then use the new `W2` to send the gradient to the hidden layer,
+you have mixed two different networks in one step.
+</Callout>
+
+---
+
+## L4. Production reality
+
+You will rarely write backward passes by hand at work. You will often debug
+gradients that a library computed for you. A few tools you will meet:
+
+### Check for NaNs and infinities
+
+A single `nan` in a loss spreads to every gradient and every weight on the next
+step. Log the loss and the total gradient norm every so many steps. When one of them
+becomes `nan` or `inf`, stop and look at the batch and the step just before it.
+Common causes are a learning rate that is too large, `log(0)`, division by zero, and
+softmax without the max trick.
+
+### Gradient clipping
+
+If one batch produces a huge gradient, one step can throw the weights far away.
+*Clipping by norm* rescales all gradients together when their combined length goes
+above a limit. In PyTorch, `torch.nn.utils.clip_grad_norm_(parameters, max_norm)`
+does this in place and returns the total norm, which is also a handy number to log.
+The docs say the norm is computed over all gradients together, as if they were one
+long vector.
+
+### Mixed precision and loss scaling, at a glance
+
+Training in 16-bit floats saves memory and is faster on suitable hardware. The
+PyTorch automatic mixed precision docs explain the catch: in `float16`, very small
+gradients can round to zero and their updates are lost. A *gradient scaler*
+multiplies the loss by a large factor before backward, so gradients stay
+representable, and divides them back before the optimizer step. The current API is
+`torch.amp.autocast` with `torch.amp.GradScaler`. `bfloat16` has a much wider
+range; the docs' CPU bfloat16 example uses autocast without a scaler.
+TODO-VERIFY: whether scaling is ever recommended with bfloat16 on GPUs.
+
+### Gradient accumulation
+
+If a big batch does not fit in memory, run several smaller batches, call
+`backward()` on each **without** zeroing in between (gradients add up into `.grad`),
+then take one optimizer step and zero. Divide each small loss by the number of
+small batches, so the sum matches the mean over the big batch. That is the `1/n`
+lesson again.
+
+### Activation checkpointing
+
+Stored activations are often the biggest memory cost. Checkpointing stores only some
+of them and recomputes the rest during backward: more compute, less memory. The
+[derivatives quest](/quests/derivatives-and-gradients/) already introduced
+`torch.utils.checkpoint`; the trade is the same here.
+
+### A debugging checklist
+
+1. Can the model overfit **one** small batch? If not, suspect the gradient or the
+   data, not the model size.
+2. Do all gradient shapes match their parameter shapes?
+3. Does a numerical gradient check pass on a tiny version of the model, in double
+   precision, without dropout?
+4. Is the `1/n` there once? Change the batch size and see whether the gradient size
+   changes when it should not.
+5. Are gradients zeroed between steps (unless you are accumulating on purpose)?
+6. Are any weights updated before all gradients are computed?
+
+---
+
+## L5. Frontier
+
+A map, not a manual. These are research directions; check current work before you
+rely on any of them.
+
+**Forward mode, again.** Reverse mode wins for one loss and many parameters, as the
+derivatives quest showed. Baydin and colleagues (2022) proposed the *forward
+gradient*: pick a random direction, compute the directional derivative with forward
+mode in a single forward pass, and use it as an unbiased (but noisy) estimate of
+the gradient. They report savings in some experiments, up to about twice as fast.
+It is an interesting idea, not a replacement for backpropagation in today's large
+models.
+
+**Is backprop biologically plausible?** Backpropagation sends errors backwards
+through the *same* weights, transposed. Brains are not thought to have such exact
+backward wiring. Lillicrap and colleagues (2016) showed that sending errors back
+through **fixed random** weights instead (*feedback alignment*) can still teach
+multi-layer networks, and reported that it worked about as well as backpropagation
+on several tasks. Hinton's *Forward-Forward* proposal (2022) replaces the backward
+pass with two forward passes, one on real data and one on "negative" data, with a
+local goal per layer; the paper itself says only that it works well enough on a few
+small problems to be worth more study.
+
+**Open questions to carry forward.** Can learning rules that are more local than
+backprop scale to large models? How far can memory be cut, by recomputing or by
+storing activations at lower precision, before training suffers? Later quests on
+optimizers and transformers return to the memory and stability questions.
+
+---
+
+## Game
+
+No mini-game yet for this quest. For practice, take the worked example above,
+change `W2` to `[1, -1]`, and redo the backward pass by hand. Then check two
+entries numerically.

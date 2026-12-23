@@ -88,3 +88,9 @@ items:
   - quest: data-leakage-and-splits
     claim: "LLM benchmark contamination, from abstracts only: Cheng, Chang and Wu survey (arXiv 2502.14425), Zhang et al. GSM1k (arXiv 2405.00332: drops of up to 8%, many frontier models with minimal signs, models of 2024), Ishida, Lodkaew and Yamane (arXiv 2505.18102: private test sets still permit overfitting through feedback). Hedged and unverified: no primary source was read for the term adversarial validation; this area moves quickly"
     verifiedOn: 2026-12-11
+  - quest: backpropagation
+    claim: "Backpropagation sources and behaviours cited: Rumelhart, Hinton and Williams (Nature 323(6088), 533-536, 1986, doi 10.1038/323533a0), Dive into Deep Learning 4.3 (backward cost estimate, activation memory) and 4.4 (sigmoid slope, Xavier 2 / (n_in + n_out), symmetry), CS231n notes (shape rule, gradient check thresholds, He 2 / n for ReLU), Glorot and Bengio (PMLR 9:249-256), He et al. arXiv 1502.01852; plain Python outputs run with Python 3.13.7 on Windows"
+    verifiedOn: 2026-12-23
+  - quest: backpropagation
+    claim: "PyTorch 2.16 docs (stable): autograd notes (reverse mode, .grad accumulation, version counter, non-differentiable point rules), clip_grad_norm_ signature, torch.amp autocast and GradScaler (torch.cuda.amp deprecated). PyTorch samples were not run. Frontier, abstracts only: Baydin et al. arXiv 2202.08587, Lillicrap et al. Nature Communications 7, 13276 (2016), Hinton arXiv 2212.13345. TODO-VERIFY: whether loss scaling is ever advised with bfloat16 on GPUs"
+    verifiedOn: 2026-12-23

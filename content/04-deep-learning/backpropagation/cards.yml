@@ -1,0 +1,30 @@
+- { id: c-backprop-def, front: "Backpropagation in one sentence?", back: "The chain rule applied to a whole network, from the loss back to the inputs, reusing the stored forward values to get every gradient in one backward pass." }
+- { id: c-why-cheap, front: "Why is backprop cheaper than nudging each weight?", back: "Nudging needs about one forward pass per weight. Backprop gets all gradients from one forward and one backward pass, a small multiple of the forward cost." }
+- { id: c-shape-rule, front: "What shape does a gradient have?", back: "The shape of the thing it is the gradient of: dW like W, db like b, dX like X." }
+- { id: c-dense-dx, front: "Y = X W + b. What is dX?", back: "dX = dY W^T, shape n x d like X." }
+- { id: c-dense-dw, front: "Y = X W + b. What is dW?", back: "dW = X^T dY, shape d x m like W." }
+- { id: c-dense-db, front: "Y = X W + b. What is db?", back: "The column sums of dY, one number per output, length m like b." }
+- { id: c-why-sum, front: "Why does the bias gradient sum over the batch?", back: "The same bias is used in every row, and gradients from every use of a value add up." }
+- { id: c-relu-back, front: "Backward rule for ReLU?", back: "Pass the incoming gradient where the input Z > 0, and 0 elsewhere." }
+- { id: c-relu-zero, front: "What is the ReLU gradient at exactly 0 in this quest?", back: "0. It is a convention; minitorch uses it and says PyTorch does the same." }
+- { id: c-tanh-back, front: "Backward rule for tanh?", back: "dZ = dA * (1 - A ** 2), where A is the tanh OUTPUT." }
+- { id: c-sigmoid-back, front: "Backward rule for sigmoid?", back: "dZ = dA * A * (1 - A), where A is the sigmoid output. Its slope is at most 0.25." }
+- { id: c-softmax-ce, front: "Gradient of softmax plus cross-entropy with respect to the logits?", back: "softmax - one_hot, divided by n for a mean loss." }
+- { id: c-sigmoid-bce, front: "Gradient of sigmoid plus binary cross-entropy with respect to the logit?", back: "p - y, divided by n for a mean loss." }
+- { id: c-max-trick, front: "What is the max trick in softmax?", back: "Subtract the row maximum before exp. The probabilities do not change, and exp cannot overflow." }
+- { id: c-one-over-n, front: "Where does the 1/n of a mean loss go?", back: "Exactly once, usually into the gradient of the logits. The layer rules after it are plain sums." }
+- { id: c-gradcheck, front: "How do you check a gradient numerically?", back: "(L(w + h) - L(w - h)) / 2h for a few entries of every parameter, compared with a relative error, in double precision." }
+- { id: c-gradcheck-kink, front: "Why can a gradient check fail at ReLU's corner?", back: "The nudge crosses the kink at 0, so the numerical slope mixes both sides and disagrees with the chosen gradient." }
+- { id: c-vanishing, front: "What are vanishing gradients?", back: "The gradient is a product of one factor per layer. Many factors below 1 shrink it towards 0, so early layers barely learn." }
+- { id: c-exploding, front: "What are exploding gradients?", back: "Many layer factors above 1 make the gradient grow very fast, so steps become huge and training diverges." }
+- { id: c-xavier, front: "Xavier (Glorot) initialisation variance?", back: "2 / (n_in + n_out). Uniform version: draw from [-a, a] with a = sqrt(6 / (n_in + n_out))." }
+- { id: c-he, front: "He initialisation variance, for ReLU layers?", back: "2 / n_in. The 2 makes up for ReLU zeroing about half of its inputs." }
+- { id: c-symmetry, front: "Why not start all weights at the same value?", back: "Every hidden unit would compute the same thing and get the same gradient forever, so the layer would act like one unit." }
+- { id: c-memory, front: "Why does training need more memory than prediction?", back: "The backward pass needs forward values (layer inputs, activations), so they are stored for every layer and example until backward runs." }
+- { id: c-autograd, front: "What does PyTorch autograd do during the forward pass?", back: "It records a graph of operations and what each one saves for backward. backward() walks it from the loss and adds into .grad." }
+- { id: c-zero-grad, front: "Why call optimizer.zero_grad() every step?", back: "backward() adds into .grad. Without zeroing, gradients from earlier steps pile up." }
+- { id: c-update-after, front: "When do you update the weights in a training step?", back: "After every gradient of the step has been computed from the old weights." }
+- { id: c-clip, front: "What does clip_grad_norm_ do?", back: "Rescales all gradients together when their combined norm is above max_norm, in place, and returns the total norm." }
+- { id: c-loss-scaling, front: "Why scale the loss in float16 training?", back: "Small gradients can round to zero in float16. Scaling the loss up keeps them representable; they are unscaled before the step." }
+- { id: c-accumulate, front: "How does gradient accumulation work?", back: "Run several small batches, call backward on each without zeroing, then take one step. Divide each loss by the number of small batches." }
+- { id: c-minitorch, front: "What is minitorch in this repo?", back: "A tiny pure-Python tensor library with reverse-mode autograd that runs in the browser. It attaches backward rules like these to every operation." }

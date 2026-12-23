@@ -1,0 +1,39 @@
+- question: "Explain backpropagation to someone who knows the chain rule but has never trained a network."
+  modelAnswer: "A network is a long chain of simple functions, and the loss is one number at the end. Backpropagation runs the network forward once and stores each intermediate result. Then it starts from the loss and applies the chain rule backwards, layer by layer: each layer multiplies the incoming gradient by its own local derivative, keeps the part that belongs to its weights and passes the rest to the layer before. One backward pass gives the gradient for every weight."
+  followUps: ["Why does it need the stored forward values?", "How does the cost compare with one forward pass?"]
+
+- question: "Derive the gradients of a dense layer Y = X W + b."
+  modelAnswer: "With X of shape n x d, W of shape d x m and dY of shape n x m, each gradient must have the shape of its variable. dX = dY W^T is n x d, dW = X^T dY is d x m, and db is the sum of dY over the batch rows, length m, because the bias is used once per row. Writing Y[i][k] as a sum over j of X[i][j] W[j][k] and differentiating confirms each entry."
+  followUps: ["How would you test this implementation?", "What changes if the loss is a sum instead of a mean?"]
+
+- question: "Why is the gradient of softmax followed by cross-entropy so simple?"
+  modelAnswer: "For one row the loss is log(sum(exp(z))) minus z[y]. The derivative of the first part with respect to z[c] is exactly the softmax probability p[c], and the second part contributes 1 only for the correct class. So the gradient is p minus one-hot. Computing the two steps separately would involve the full softmax Jacobian, which cancels out. With a mean over n rows you divide by n."
+  followUps: ["Why do libraries prefer a fused cross-entropy that takes logits?", "What does the gradient row sum to?"]
+
+- question: "Your backward pass seems wrong. How do you debug it?"
+  modelAnswer: "First I check that every gradient has the shape of its parameter, and I test with non-square shapes so a missing transpose cannot hide. Then I run a numerical gradient check with central differences on a tiny model, in double precision, without dropout, checking a few entries of every parameter including biases, and comparing with a relative error. I check that the 1/n of a mean loss appears exactly once. Finally I check that the model can overfit one small batch."
+  followUps: ["What relative error would worry you?", "Why can a check fail near ReLU's corner even if the code is right?"]
+
+- question: "What are vanishing and exploding gradients, and what helps?"
+  modelAnswer: "The gradient that reaches an early layer is a product of one factor per later layer: a weight matrix and an activation slope. If those factors are mostly below 1 the product shrinks towards zero, and early layers stop learning; if they are above 1 it grows and training diverges. Sigmoid's slope is at most 0.25, so deep sigmoid stacks vanish easily. ReLU-style activations, initialisation scaled to the layer size such as Xavier or He, normalisation layers, residual connections and gradient clipping all help."
+  followUps: ["Why does He initialisation use 2 / n_in?", "Which of these fixes help with exploding gradients specifically?"]
+
+- question: "Why can't you initialise all weights to zero?"
+  modelAnswer: "All hidden units in a layer would compute the same output and receive the same gradient, so after every update they would still be identical. The layer would behave like a single unit no matter how wide it is. Random starting weights break this symmetry. Biases can start at zero because the random weights already make the units different."
+  followUps: ["Is it fine to set all weights to the same non-zero constant?", "What scale should the random weights have?"]
+
+- question: "Where does the memory go when you train a deep network?"
+  modelAnswer: "Into the parameters, the gradients, the optimizer's state and, often the largest part, the stored activations. The backward pass needs each layer's input or output, so they are kept for every layer and every example in the batch. Activation memory grows with batch size and depth, while parameter memory does not depend on the batch. Smaller batches, mixed precision and activation checkpointing reduce it."
+  followUps: ["How does activation checkpointing trade compute for memory?", "Why does prediction need much less memory?"]
+
+- question: "What does loss.backward() actually do in PyTorch?"
+  modelAnswer: "During the forward pass autograd records a graph of the operations and the tensors each one saved. backward() walks that graph from the loss back to the leaf tensors, applying each operation's backward function with the chain rule, and adds the results into the .grad field of every leaf that requires gradients. The graph is rebuilt on each forward pass, which is why Python control flow works. Because results are added, you zero the gradients between steps."
+  followUps: ["What happens if you change a saved tensor in place?", "When would you want gradients to accumulate?"]
+
+- question: "You train with mixed precision and the loss becomes NaN after a few hundred steps. What do you check?"
+  modelAnswer: "I find the first step where the loss or the gradient norm stops being finite and look at that batch. Typical causes are a learning rate that is too high, a log of zero, an unstable softmax, or float16 overflow. I make sure a gradient scaler is used with float16 and that its scale is adapting, try bfloat16 if the hardware supports it, add gradient clipping, and check the loss in float32 for that batch."
+  followUps: ["Why does float16 need loss scaling at all?", "Where would you put the clipping call relative to unscaling?"]
+
+- question: "Is backpropagation the only way to train neural networks?"
+  modelAnswer: "It is by far the most used, but there are research alternatives. Forward gradients use forward-mode differentiation along a random direction to get an unbiased but noisy estimate in one forward pass. Feedback alignment sends errors back through fixed random weights instead of the transposed forward weights and still learned well on several tasks in its paper. Forward-Forward replaces the backward pass with two forward passes and local goals. None of these has replaced backprop for large models today."
+  followUps: ["Why do some researchers care about biological plausibility?", "What would make forward-mode methods attractive?"]

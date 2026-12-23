@@ -1,0 +1,39 @@
+- mistake: "Forgetting a transpose, for example computing dX as dY W instead of dY W^T."
+  why: "The shapes only fit by accident when the matrix is square, so the bug hides in square test cases and gives wrong numbers."
+  detect: "Check that every gradient has the shape of its variable, and always test with non-square shapes such as a 3 x 2 input and a 2 x 4 weight matrix."
+
+- mistake: "Summing the bias gradient over the wrong axis, giving one number per example instead of one per output."
+  why: "db must have the shape of b. Summing each row of dY mixes outputs together and has the length of the batch."
+  detect: "Assert that len(db) equals len(b), and test with a batch size that differs from the number of outputs."
+
+- mistake: "Putting the 1/n of a mean loss in the wrong place: forgetting it, or dividing again inside every layer."
+  why: "Without it the gradient grows with the batch size, so the learning rate depends on the batch. Dividing again shrinks the gradient by n per layer."
+  detect: "Duplicate every row of a batch: a mean loss and its gradients must not change. A numerical gradient check of the mean loss catches both versions."
+
+- mistake: "Passing the pre-activation Z into a tanh or sigmoid backward rule that expects the output A."
+  why: "1 - A ** 2 and 1 - Z ** 2 are different numbers, so the gradient is wrong and can even change sign."
+  detect: "Name variables clearly (Z before, A after the activation) and run a gradient check through the activation."
+
+- mistake: "Treating ReLU's gradient at exactly 0 as 1, or masking by the sign of the incoming gradient instead of the input."
+  why: "The mask must come from the forward input. Masking by the gradient lets the wrong entries through; the value at 0 should follow one stated convention."
+  detect: "Test relu_backward with an input that is exactly 0 and with a negative incoming gradient where the input is positive."
+
+- mistake: "Updating some weights before all the gradients of the step have been computed."
+  why: "The hidden-layer gradient then uses the new output weights, which mixes two different networks and no longer follows the true gradient."
+  detect: "Compare one training step against minus learning rate times a numerical gradient computed from the old weights."
+
+- mistake: "Computing softmax with exp of the raw logits."
+  why: "Large logits overflow (math.exp(1000) raises OverflowError) and very negative ones underflow, giving inf, nan or log(0)."
+  detect: "Feed logits such as 1000 and 1001, and -1000, in a unit test. Subtract the row maximum before exp."
+
+- mistake: "Forgetting to zero gradients between steps in PyTorch."
+  why: "backward() adds into .grad, so each step uses the sum of all earlier gradients and training goes wrong."
+  detect: "Log the gradient norm. If it grows steadily on easy data, look for a missing optimizer.zero_grad()."
+
+- mistake: "Starting every weight at the same value, such as zero."
+  why: "All hidden units stay identical forever because they receive identical gradients, so a wide layer acts like one unit."
+  detect: "Print the gradients of two hidden units after one step. If they are exactly equal, the symmetry was never broken."
+
+- mistake: "Leaving a numerical gradient check in the training loop."
+  why: "Each checked entry costs two forward passes, so training becomes thousands of times slower."
+  detect: "Run gradient checks in a separate test on a tiny model, and keep them out of the training code."

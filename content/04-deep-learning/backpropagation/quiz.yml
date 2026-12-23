@@ -1,0 +1,291 @@
+- id: why-backprop
+  question: Why is backpropagation so much cheaper than nudging every weight separately to measure its effect on the loss?
+  options:
+  - One forward pass and one backward pass give the gradient for every weight at once
+  - It skips the forward pass completely
+  - It only computes the gradient for the last layer
+  - It uses random guesses that are correct on average
+  answer: 0
+  explanation: Nudging needs about one extra forward pass per weight. Backpropagation reuses the stored forward values and gets all the gradients in a single backward sweep, which costs a small multiple of one forward pass.
+  whyWrong:
+    "1": The backward pass needs the values stored by the forward pass, so the forward pass is required.
+    "2": It computes gradients for every layer, all the way back to the first.
+    "3": Backpropagation is exact (up to rounding). Random estimates belong to other methods, such as forward gradients.
+- id: shape-of-dw
+  question: W is a 64 x 10 matrix in a network whose loss is a single number. What is the shape of dW, the gradient of the loss with respect to W?
+  options:
+  - 10 x 64
+  - 64 x 10
+  - 64 x 64
+  - A single number
+  answer: 1
+  explanation: A gradient has the same shape as the thing it is the gradient of. There is one partial derivative per entry of W, so dW is 64 x 10.
+  whyWrong:
+    "0": That is the transpose. A transposed gradient cannot be subtracted from W entry by entry.
+    "2": There is no reason for a square shape. Count the entries of W instead.
+    "3": The loss is a single number, but its gradient has one entry per weight.
+- id: dense-dw-rule
+  question: For Y = X W + b with X of shape n x d and W of shape d x m, which formula gives dW?
+  options:
+  - dY W^T
+  - dY X^T
+  - X^T dY
+  - X dY
+  answer: 2
+  explanation: X^T is d x n and dY is n x m, so X^T dY is d x m, the shape of W. Each entry adds up input times upstream gradient over the batch.
+  whyWrong:
+    "0": dY W^T is the gradient with respect to X, shape n x d.
+    "1": dY is n x m and X^T is d x n, so this product does not even fit unless m equals d.
+    "3": X is n x d and dY is n x m; these do not multiply unless d equals n.
+- id: bias-gradient-sum
+  question: The bias b (length m) is added to every row of a batch of n rows. What is db?
+  options:
+  - The first row of dY
+  - The mean of dY over every entry
+  - The sum of each row of dY (a list of length n)
+  - The sum of each column of dY (a list of length m)
+  answer: 3
+  explanation: Each bias entry is used once per row, and gradients from every use add up. Summing each column over the n rows gives one number per bias entry, length m.
+  whyWrong:
+    "0": That ignores every other example in the batch.
+    "1": That is a single number, but b has m entries, and any 1/n belongs in dY already.
+    "2": That gives one number per example, length n, which is the wrong axis.
+- id: predict-relu-backward
+  kind: predict-output
+  question: This is a ReLU backward pass with our convention at 0. What does it print?
+  code: |
+    Z = [2.0, 0.0, -1.0, 3.0]
+    dA = [5.0, 5.0, 5.0, -2.0]
+    print([g if z > 0 else 0.0 for z, g in zip(Z, dA)])
+  options:
+  - '[5.0, 0.0, 0.0, -2.0]'
+  - '[5.0, 5.0, 0.0, -2.0]'
+  - '[5.0, 0.0, 0.0, 0.0]'
+  - '[2.0, 0.0, 0.0, 3.0]'
+  answer: 0
+  explanation: The gradient passes only where the input Z is positive. Z is exactly 0 at the second position, and 0 is not greater than 0, so that gradient is 0. The negative upstream gradient -2.0 passes because Z there is 3.0.
+  whyWrong:
+    "1": That treats Z = 0 as active (z >= 0), which is not the convention used here.
+    "2": That masks by the sign of the upstream gradient instead of the input.
+    "3": That prints ReLU's forward output, not its backward gradient.
+- id: predict-tanh-backward
+  kind: predict-output
+  question: A is the output of tanh. What does this backward step print?
+  code: |
+    A = [0.0, 0.5, -0.5]
+    dA = [1.0, 2.0, 4.0]
+    print([g * (1 - a * a) for a, g in zip(A, dA)])
+  options:
+  - '[0.0, 1.5, 3.0]'
+  - '[1.0, 1.5, 3.0]'
+  - '[1.0, 1.0, 6.0]'
+  - '[1.0, 2.0, 4.0]'
+  answer: 1
+  explanation: The local slope of tanh is 1 - A ** 2, which is 1, 0.75 and 0.75. Multiplying by the upstream gradient gives 1.0, 1.5 and 3.0.
+  whyWrong:
+    "0": At A = 0 the slope is 1, not 0. tanh is steepest at 0.
+    "2": That uses 1 - A instead of 1 - A ** 2.
+    "3": That ignores the slope of tanh completely.
+- id: predict-softmax-grad-sum
+  kind: predict-output
+  question: This computes the softmax with cross-entropy gradient for one row whose correct class is 0. What does the last line print?
+  code: |
+    import math
+    z = [3.0, 1.0, 1.0]
+    e = [math.exp(v - max(z)) for v in z]
+    p = [v / sum(e) for v in e]
+    g = [p[c] - (1 if c == 0 else 0) for c in range(3)]
+    print(round(sum(g), 6), g[0] < 0)
+  options:
+  - 1.0 True
+  - 0.0 False
+  - 0.0 True
+  - -1.0 True
+  answer: 2
+  explanation: The probabilities sum to 1 and the one-hot vector sums to 1, so their difference sums to 0. The correct class gets p minus 1, which is negative, so gradient descent raises its logit.
+  whyWrong:
+    "0": The 1 from the probabilities is cancelled by the 1 from the one-hot vector.
+    "1": The correct class always has p < 1, so p - 1 is negative.
+    "3": The sum is exactly 0, not -1.
+- id: predict-mean-loss-gradient
+  kind: predict-output
+  question: Two identical rows in a batch use a mean loss. What does this print for the first entry of the gradient of row 0?
+  code: |
+    p = [0.75, 0.25]
+    one_hot = [1, 0]
+    n = 2
+    print([(pc - yc) / n for pc, yc in zip(p, one_hot)][0])
+  options:
+  - "-0.25"
+  - "-0.5"
+  - "0.375"
+  - "-0.125"
+  answer: 3
+  explanation: p - one_hot gives -0.25 for the first entry, and the mean over n = 2 rows divides it by 2, giving -0.125.
+  whyWrong:
+    "0": That forgets the 1/n of the mean loss.
+    "1": That multiplies by n instead of dividing.
+    "2": That divides p by n and forgets to subtract the one-hot entry.
+- id: predict-vanishing
+  kind: predict-output
+  question: The slope of a sigmoid is at most 0.25. What does this print?
+  code: |
+    slope = 1.0
+    for layer in range(5):
+        slope *= 0.25
+    print(slope)
+  options:
+  - "0.0009765625"
+  - "0.25"
+  - "1.25"
+  - "0.0"
+  answer: 0
+  explanation: 0.25 to the power 5 is 1/1024, which prints as 0.0009765625. Every sigmoid layer can shrink the gradient by a factor of 4 or more, which is the vanishing gradient problem.
+  whyWrong:
+    "1": The loop multiplies five times, not once.
+    "2": That adds the slopes instead of multiplying them. The chain rule multiplies.
+    "3": It is small, but a Python float holds 1/1024 exactly.
+- id: spot-bug-tanh-input
+  kind: spot-bug
+  question: This network uses tanh on its hidden layer. The gradient check fails. What is the bug?
+  code: |
+    Z1 = dense_forward(X, W1, b1)
+    A1 = [[math.tanh(z) for z in row] for row in Z1]
+    ...
+    dZ1 = tanh_backward(Z1, dA1)   # tanh_backward(A, dA) expects the tanh OUTPUT
+  options:
+  - The forward pass should use ReLU instead of tanh
+  - tanh_backward receives the pre-activation Z1 instead of the output A1
+  - dA1 must be divided by n again before tanh_backward
+  - math.tanh is not differentiable
+  answer: 1
+  explanation: The formula dA * (1 - A ** 2) uses the output of tanh. Feeding it Z1 computes 1 - Z1 ** 2, which is a different number (and can even be negative). Pass A1.
+  whyWrong:
+    "0": tanh is a fine activation. The problem is what is passed to its backward rule.
+    "2": The 1/n was already applied once at the loss. Dividing again makes the gradient too small.
+    "3": tanh is smooth everywhere; its slope is 1 - tanh(z) ** 2.
+- id: spot-bug-update-early
+  kind: spot-bug
+  question: This hand-written training step learns, but its gradients do not match a numerical check. What is the bug?
+  code: |
+    dW2 = matmul(transpose(A1), dz2)
+    W2 = subtract(W2, scale(lr, dW2))      # update the output layer
+    dA1 = matmul(dz2, transpose(W2))       # then send the gradient back
+    dZ1 = tanh_backward(A1, dA1)
+    dW1 = matmul(transpose(X), dZ1)
+    W1 = subtract(W1, scale(lr, dW1))
+  options:
+  - tanh_backward should come before the matmul
+  - dW1 should be computed with X instead of transpose(X)
+  - The gradient for the hidden layer is computed with the already updated W2
+  - The learning rate should be applied to dA1 too
+  answer: 2
+  explanation: Every gradient of one step must come from the same, old parameters. Updating W2 first and then using it to compute dA1 mixes two different networks. Compute all gradients, then update.
+  whyWrong:
+    "0": The gradient must pass through the matrix product first, then through tanh, in reverse order of the forward pass.
+    "1": dW1 must have the shape of W1, which needs X^T dZ1.
+    "3": The learning rate scales the update, not the gradient flowing between layers.
+- id: spot-bug-no-max-trick
+  kind: spot-bug
+  question: This softmax crashes with OverflowError on some batches. What is the fix?
+  code: |
+    def softmax(row):
+        e = [math.exp(z) for z in row]
+        s = sum(e)
+        return [v / s for v in e]
+  options:
+  - Round the logits to integers first
+  - Use math.log instead of math.exp
+  - Divide each logit by the batch size first
+  - Subtract max(row) from every logit before calling math.exp
+  answer: 3
+  explanation: Large logits like 1000 make math.exp overflow. Subtracting the row maximum leaves the probabilities unchanged, because the factor cancels in the fraction, and keeps every exponent at 0 or below.
+  whyWrong:
+    "0": Rounding does not make 1000 smaller, and it changes the answer.
+    "1": That computes something else entirely; softmax needs exp.
+    "2": That changes the probabilities. The max trick is exact; this is not.
+- id: spot-bug-zero-grad
+  kind: spot-bug
+  question: A PyTorch training loop gets steadily worse, and the gradient norm keeps growing even on easy batches. What is the most likely bug?
+  code: |
+    # NOT RUNNABLE HERE: PyTorch loop, shown for reading
+    for X, y in loader:
+        loss = loss_fn(model(X), y)
+        loss.backward()
+        optimizer.step()
+  options:
+  - The gradients are never zeroed, so they pile up across steps
+  - loss.backward() must be called before the forward pass
+  - optimizer.step() should be called twice
+  - The loss must be a sum, not a mean
+  answer: 0
+  explanation: backward() adds into each parameter's .grad. Without optimizer.zero_grad() (or model.zero_grad()) each step uses the sum of all earlier gradients too. Zero them every step, unless you accumulate on purpose.
+  whyWrong:
+    "1": The backward pass needs the graph that the forward pass records, so it must come after.
+    "2": That takes two steps with the same stale gradient. It makes the problem worse.
+    "3": A sum or a mean only changes the scale; it does not explain gradients that keep growing.
+- id: xavier-init
+  question: What is Xavier (Glorot) initialisation trying to achieve?
+  options:
+  - Make every weight start at exactly the same value
+  - Keep the size of signals and gradients roughly the same from layer to layer
+  - Set every weight to zero so training starts neutral
+  - Make the first layer learn faster than the last one
+  answer: 1
+  explanation: Glorot and Bengio scaled the random starting weights by the layer sizes, with variance 2 / (n_in + n_out), so neither the forward signals nor the backward gradients shrink or grow much per layer.
+  whyWrong:
+    "0": Equal weights make every hidden unit identical forever. Random weights break that symmetry.
+    "2": All-zero weights also leave every hidden unit identical.
+    "3": The aim is balance across layers, not a faster first layer.
+- id: he-init-relu
+  question: For layers followed by ReLU, which starting weight variance did He et al. (2015) derive, with n_in inputs per unit?
+  options:
+  - 1 / (n_in + n_out)
+  - "1"
+  - 2 / n_in
+  - "0.01"
+  answer: 2
+  explanation: ReLU sets about half of its inputs to zero, which halves the signal's variance. He et al. compensate with a variance of 2 / n_in.
+  whyWrong:
+    "0": That is close to Xavier's form, which was derived without the rectifier's halving in mind.
+    "1": A fixed variance of 1 ignores the layer size; wide layers would then blow up.
+    "3": A fixed small scale shrinks the signals in deep networks, which is exactly what careful initialisation avoids.
+- id: activation-memory
+  question: Why does training a network use much more memory than using it to predict?
+  options:
+  - Training loads the dataset twice
+  - The weights are stored twice during training
+  - Predictions need the gradients, which training throws away
+  - The backward pass needs forward values such as layer inputs and activations, so they must be kept until it runs
+  answer: 3
+  explanation: Rules like dW = X^T dY and the tanh slope need values from the forward pass. During training they are stored for every layer and every example in the batch. During prediction each activation can be dropped after the next layer uses it.
+  whyWrong:
+    "0": The data is read in batches; that is not where the extra memory goes.
+    "1": There is one copy of the weights (optimizers keep extra state, but that is not the main point here).
+    "2": It is the other way round, because prediction needs no gradients at all.
+- id: gradient-check-formula
+  question: Which numerical gradient check does the CS231n guidance recommend?
+  options:
+  - (L(w + h) - L(w - h)) / (2 h), compared with the analytic gradient using a relative error
+  - (L(w + h) - L(w)) / h with h = 1e-20
+  - Comparing only the signs of the two gradients
+  - Training with numerical gradients and checking whether the loss goes down
+  answer: 0
+  explanation: The centred difference is much more accurate than the one-sided one, and a relative error stays meaningful when gradients are tiny or huge.
+  whyWrong:
+    "1": One-sided differences are less accurate, and a tiny h like 1e-20 drowns in rounding error.
+    "2": Signs can agree while the sizes are badly wrong.
+    "3": A falling loss does not prove the gradient is correct, and numerical gradients are far too slow to train with.
+- id: clip-grad-norm
+  question: What does clipping gradients by their total norm do?
+  options:
+  - Sets every gradient above a limit to zero
+  - Removes the gradients of the biases
+  - Rescales all gradients together when their combined length is above a limit, keeping their direction
+  - Rounds the gradients to 16-bit floats
+  answer: 2
+  explanation: The combined length of all gradients is computed as if they were one long vector. If it is too large, every gradient is multiplied by the same factor, so the direction stays the same and the step is shorter.
+  whyWrong:
+    "0": Zeroing large gradients would throw away exactly the strongest signal.
+    "1": Biases are clipped together with every other parameter.
+    "3": That is about mixed precision, not clipping.

@@ -1,0 +1,104 @@
+- title: "Rumelhart, Hinton and Williams: Learning representations by back-propagating errors (Nature 323, 533-536, 1986)"
+  url: "https://doi.org/10.1038/323533a0"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "The original Nature letter (volume 323, issue 6088, pages 533-536, published 9 October 1986). Read for the abstract's point that hidden units learn useful features of the task."
+
+- title: "Dive into Deep Learning, 4.3: Backpropagation"
+  url: "https://d2l.ai/chapter_multilayer-perceptrons/backprop.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Forward pass, computational graph, the three local rules (matrix product, bias, activation), the cost estimate for the backward sweep, and why stored activations make training need more memory than prediction."
+
+- title: "Dive into Deep Learning, 4.4: Numerical Stability and Initialization"
+  url: "https://d2l.ai/chapter_multilayer-perceptrons/numerical-stability-and-init.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Vanishing and exploding gradients as products of layer factors, the sigmoid slope bound, symmetry breaking, and the Xavier variance 2 / (n_in + n_out) with its uniform version."
+
+- title: "Stanford CS231n notes: Backpropagation, intuitions"
+  url: "https://cs231n.github.io/optimization-2/"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Local gradients and gates (add, max, multiply), caching forward values, gradients adding up where a value is used twice, and deriving matrix gradients by matching shapes."
+
+- title: "Stanford CS231n notes: Neural Networks Part 3 (gradient checks)"
+  url: "https://cs231n.github.io/neural-networks-3/"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Centred differences, relative error and its rough thresholds, double precision, kinks such as ReLU at 0, checking every parameter, and turning off dropout during checks."
+
+- title: "Stanford CS231n notes: Neural Networks Part 2 (weight initialization)"
+  url: "https://cs231n.github.io/neural-networks-2/"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Why all-zero initialisation fails, calibrating by 1/sqrt(n), the 2/n recommendation for ReLU, zero biases, and batch normalisation making networks less sensitive to initialisation."
+
+- title: "Glorot and Bengio: Understanding the difficulty of training deep feedforward neural networks (AISTATS 2010, PMLR 9:249-256)"
+  url: "https://proceedings.mlr.press/v9/glorot10a.html"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "The abstract: sigmoid saturation in deep randomly initialised networks, keeping layer Jacobians near one, and the proposed initialisation scheme."
+
+- title: "He, Zhang, Ren and Sun: Delving Deep into Rectifiers (arXiv 1502.01852, 2015)"
+  url: "https://arxiv.org/abs/1502.01852"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "The abstract: an initialisation derived for rectifier networks that lets very deep rectified models train from scratch, plus PReLU. The variance 2 / n_in used in the lesson is as summarised in the CS231n notes."
+
+- title: "PyTorch 2.16 docs: Autograd mechanics"
+  url: "https://docs.pytorch.org/docs/stable/notes/autograd.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Reverse-mode autograd recording a graph each run, saved tensors, gradients accumulated into .grad of leaves, the version counter for in-place changes, and the rules for gradients at non-differentiable points such as ReLU at 0."
+
+- title: "PyTorch 2.16 docs: torch.nn.utils.clip_grad_norm_"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html"
+  type: docs
+  primary: false
+  verifiedOn: 2026-12-23
+  readFor: "The signature, the norm computed over all gradients as one vector, clipping in place and returning the total norm."
+
+- title: "PyTorch 2.16 docs: Automatic Mixed Precision package (torch.amp)"
+  url: "https://docs.pytorch.org/docs/stable/amp.html"
+  type: docs
+  primary: false
+  verifiedOn: 2026-12-23
+  readFor: "autocast with float16 and bfloat16, why GradScaler is needed when small float16 gradients flush to zero, and the current torch.amp API names."
+
+- title: "Baydin, Pearlmutter, Syme, Wood and Torr: Gradients without Backpropagation (arXiv 2202.08587, 2022)"
+  url: "https://arxiv.org/abs/2202.08587"
+  type: paper
+  primary: false
+  verifiedOn: 2026-12-23
+  readFor: "The forward gradient: an unbiased estimate from one forward-mode pass along a random direction, with reported speedups of up to about two times in some cases."
+
+- title: "Lillicrap, Cownden, Tweed and Akerman: Random synaptic feedback weights support error backpropagation for deep learning (Nature Communications 7, 13276, 2016)"
+  url: "https://doi.org/10.1038/ncomms13276"
+  type: paper
+  primary: false
+  verifiedOn: 2026-12-23
+  readFor: "Feedback alignment: errors sent back through fixed random weights instead of the transposed forward weights still trained multi-layer networks about as well as backprop on several tasks."
+
+- title: "Hinton: The Forward-Forward Algorithm, Some Preliminary Investigations (arXiv 2212.13345, 2022)"
+  url: "https://arxiv.org/abs/2212.13345"
+  type: paper
+  primary: false
+  verifiedOn: 2026-12-23
+  readFor: "Two forward passes on positive and negative data with a local goodness goal per layer, described by the author as preliminary and tested on small problems."
+
+- title: "Karpathy: micrograd (MIT licence)"
+  url: "https://github.com/karpathy/micrograd"
+  type: repo
+  primary: false
+  verifiedOn: 2026-12-23
+  readFor: "Related reading only: a scalar autograd engine of about 100 lines with a small PyTorch-like neural network library on top."
