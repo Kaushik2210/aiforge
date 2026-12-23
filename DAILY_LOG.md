@@ -910,3 +910,22 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 3 is built. Next: Realm 4 (Backpropagation) or polish.
+
+## Day 38: Realm 4 opens, Backpropagation
+
+What shipped
+- Quest `backpropagation` (Realm 4, first quest, zone "Deep learning foundations"): L1 to L5 lesson, 18 quiz items (5 predict-output, 4 spot-bug), 30 cards, 10 interview questions, 10 mistakes, 15 sources, boss. Covers the chain rule on a graph, shape-matching for dense layers, ReLU and tanh slopes, softmax cross-entropy with the max trick, gradient checking, vanishing and exploding gradients, Xavier and He initialisation, autograd in PyTorch (marked not runnable here), mixed precision, and alternatives to backprop. It points to packages/minitorch instead of repeating the derivatives quest's reverse-mode challenge.
+- Challenges: `dense-backward` (dense forward and backward, ReLU, tanh, softmax cross-entropy; 23 mutants caught) and `train-tiny-mlp` (a 2-3-1 tanh network trained on XOR, exact one-step values from a separate per-example implementation; 22 mutants caught).
+- Realm 4 is open with 1 quest; the home page says four realms are open.
+
+Sources: Rumelhart, Hinton and Williams (Nature 1986), Dive into Deep Learning 4.3 and 4.4, CS231n (optimization-2, neural-networks-2 and -3), Glorot and Bengio (2010), He et al. (2015), PyTorch autograd notes, clip_grad_norm_ and torch.amp docs, Baydin et al. (2022), Lillicrap et al. (2016), Hinton (2022).
+
+Review
+- I reviewed the quest (I did not write it). Four new wrong solutions of my own (no tanh slope in the hidden layer, a halved hidden gradient, a slightly wrong dX, a one-hot shift on the first row only) were all caught. The softmax and 0.25^10 numbers were recomputed, and the D2L 10-layer sigmoid and ReLU experiment was checked against the chapter.
+- Checks: verify green (38 challenges), build green, e2e 137 of 137 (run against local Chrome because the matching Playwright Chromium build is not installed).
+
+TODO-VERIFY / not done
+- Whether loss scaling is ever advised with bfloat16 on GPUs. The He 2 / n_in variance is taken from the CS231n summary. The papers on alternatives to backprop were read as abstracts only.
+
+Tomorrow
+- Realm 4 continues: Neural networks from scratch.
