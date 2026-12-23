@@ -929,3 +929,23 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 4 continues: Neural networks from scratch.
+
+## Day 39: Realm 4 continues, Neural networks from scratch
+
+What shipped
+- Quest `neural-networks` (Realm 4, second quest): L1 to L5 lesson, 19 quiz items (5 predict-output, 4 spot-bug), 32 cards, 10 interview questions, 11 mistakes, 21 sources, boss. Covers neurons, layers and a hedged universal approximation note; a modular layer library with cached inputs and gradients that add up; softmax cross-entropy; mini-batches, epochs and shuffling; overfitting, L2 weight decay, dropout in train and eval mode, early stopping; debugging (loss at init near log(k), overfit one tiny batch, gradient check); how this maps to torch.nn; and sourced notes on MLPs at scale, MLP-Mixer and KANs. It links back to Backpropagation instead of re-teaching the chain rule.
+- Challenges: `layer-api` (Dense, ReLU, Dropout with an injected random source, Sequential with zero_grad, step, train and eval, softmax cross-entropy; 26 mutants caught) and `minibatch-training` (a stated LCG and Fisher-Yates shuffle per epoch, training with weight decay on weights only, accuracy and early stopping; 26 mutants caught).
+- Realm 4 counts 2 quests. Backpropagation, ML fundamentals and Probability now link to the new quest.
+
+Sources: Dive into Deep Learning (MLP, generalization, weight decay, dropout), CS231n neural-networks-1 to -3, Srivastava et al. (JMLR 2014), Hinton et al. (arXiv 1207.0580), Cybenko (1989, via its Semantic Scholar record), Karpathy's training recipe, PyTorch 2.16 docs (nn.Module, Sequential, Linear, Dropout, CrossEntropyLoss, optim.SGD, DataLoader, reproducibility), and the Scaling MLPs, MLP-Mixer and KAN abstracts.
+
+Review
+- I reviewed the quest (I did not write it). Four new wrong solutions of my own (Dropout scaling by 1 - p, params() returning only the last layer, a seed of seed * (epoch + 1), labels taken in sorted order) were all caught. The Scaling MLPs figures (95, 82 and 58 percent) match the arXiv abstract.
+- Checks: verify green (40 challenges), build green, e2e 138 of 139; the one failure was the magnetic-button pointer test, which passed 15 of 15 when its spec was rerun (flaky under load).
+
+TODO-VERIFY / not done
+- Independent wall-clock comparisons of KANs and MLPs. Hornik (1991) and Prechelt's early stopping chapter could not be read, so they are not cited.
+- The Daily Quest e2e test and the magnetic-button pointer test are flaky; both deserve a fix.
+
+Tomorrow
+- Realm 4 continues: Optimizers (momentum, Adam, AdamW).
