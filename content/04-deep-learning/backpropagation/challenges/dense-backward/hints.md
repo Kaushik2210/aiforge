@@ -1,0 +1,3 @@
+1. Start from the shapes. dX must be n x d like X, dW must be d x m like W and db must have length m like b. Write `n, d = len(X), len(X[0])` and so on, check that they fit, and the loops almost write themselves: `dW[j][k]` adds `X[i][j] * dY[i][k]` over every example i.
+2. ReLU and tanh work entry by entry. For ReLU the question is "was the input positive?", so look at `Z`, not at `dA`, and use `z > 0` (zero is not positive). For tanh you already have the output, so the local slope is `1 - a * a`.
+3. For the softmax, take `top = max(row)` and use `math.exp(z - top)`; the probabilities do not change. The loss of one row is `log(sum of exps) + top - row[label]`. Divide the summed loss by n, and divide every entry of `softmax - one_hot` by n as well.

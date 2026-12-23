@@ -1,0 +1,3 @@
+1. Do the forward pass for the whole batch and keep `A1` (n x h) and `z2` (n numbers): the backward pass needs both. For sigmoid with binary cross-entropy the gradient with respect to `z2` is simply `(p - y) / n` per row, the same shortcut as softmax with cross-entropy.
+2. Walk back one layer at a time and check shapes as you go. `dW2[j][0]` adds `A1[r][j] * dz2[r]` over the rows and `db2` is the sum of `dz2`. The gradient reaching hidden unit j is `dz2[r] * W2[j][0]`; multiply it by `1 - A1[r][j] ** 2` to pass through tanh. Then `dW1` and `db1` follow the dense-layer rules.
+3. Build the new dict only after every gradient exists, with `w - lr * g` everywhere and fresh lists. In `train`, start from a copy, call `train_step` in a loop and append the loss it returns.
