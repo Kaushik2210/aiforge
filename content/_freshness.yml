@@ -94,3 +94,9 @@ items:
   - quest: backpropagation
     claim: "PyTorch 2.16 docs (stable): autograd notes (reverse mode, .grad accumulation, version counter, non-differentiable point rules), clip_grad_norm_ signature, torch.amp autocast and GradScaler (torch.cuda.amp deprecated). PyTorch samples were not run. Frontier, abstracts only: Baydin et al. arXiv 2202.08587, Lillicrap et al. Nature Communications 7, 13276 (2016), Hinton arXiv 2212.13345. TODO-VERIFY: whether loss scaling is ever advised with bfloat16 on GPUs"
     verifiedOn: 2026-12-23
+  - quest: neural-networks
+    claim: "MLP and regularisation sources cited: Dive into Deep Learning (MLP chapter with universal approximation caveats, 4.5 generalization and early stopping, 4.6 dropout, weight decay), CS231n Neural Networks parts 1 to 3 (neuron model, layer naming, L2 and bias, inverted dropout with p as keep probability, loss at chance 2.302, overfit about 20 examples), Srivastava et al. JMLR 15(56):1929-1958 (abstract), Hinton et al. arXiv 1207.0580 (abstract), Cybenko 1989 (abstract via Semantic Scholar), Karpathy recipe blog (2019); plain Python outputs run with Python 3.13.7 on Windows"
+    verifiedOn: 2026-12-23
+  - quest: neural-networks
+    claim: "PyTorch 2.16 docs (stable, read 2026-12-23; samples not run): nn.Module train/eval/training/parameters/named_parameters/zero_grad(set_to_none=True), nn.Dropout(p=0.5, inplace=False) with 1/(1-p) scaling, nn.Sequential, nn.Linear weight layout, nn.CrossEntropyLoss reduction='mean', optim.SGD weight_decay=0 added to the gradient, DataLoader defaults batch_size=1 shuffle=False drop_last=False, reproducibility notes, autograd notes on eval versus no_grad. Frontier from abstracts only: Bachmann et al. arXiv 2306.13575, Tolstikhin et al. arXiv 2105.01601, Liu et al. arXiv 2404.19756. TODO-VERIFY: independent wall-clock comparisons of KANs and MLPs"
+    verifiedOn: 2026-12-23

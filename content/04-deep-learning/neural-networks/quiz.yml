@@ -1,0 +1,305 @@
+- id: why-nonlinearity
+  question: You stack two dense layers with no activation between them. What can the stack represent?
+  options:
+  - Exactly what a single dense layer can represent
+  - Any continuous function, because it has two layers
+  - Only functions that pass through zero
+  - Nothing useful, because the gradients are always zero
+  answer: 0
+  explanation: Two affine maps in a row are one affine map, X (W1 W2) + (b1 W2 + b2). Without a non-linearity, depth adds parameters but no expressive power.
+  whyWrong:
+    "1": Universal approximation needs a non-linear activation in the hidden layer. Two linear layers are still linear.
+    "2": The biases let the combined map shift away from zero.
+    "3": The gradients are perfectly fine; the model is just no more expressive than one layer.
+- id: universal-approximation-caveat
+  question: Which statement about the universal approximation results for one-hidden-layer networks is accurate?
+  options:
+  - They guarantee gradient descent finds the right weights
+  - They show a wide enough network can approximate a continuous function, but say nothing about how wide or how to train it
+  - They say a few dozen hidden units are always enough
+  - They only apply to networks with at least ten layers
+  answer: 1
+  explanation: Cybenko (1989) and later results show existence of an approximation for a wide enough hidden layer. D2L stresses they do not bound the width, and do not promise that training finds the weights or that the result generalises.
+  whyWrong:
+    "0": The theorems are about what weights exist, not about whether an optimiser will find them.
+    "2": The required width is not bounded and can be very large.
+    "3": The classic results are about a single hidden layer.
+- id: what-dense-caches
+  question: In a layer library, what must Dense.forward(X) remember for its backward pass?
+  options:
+  - Its output Y, because dW = Y^T dY
+  - Nothing, because the weights are enough
+  - A copy of its input X, because dW = X^T dY
+  - The loss value
+  answer: 2
+  explanation: The weight gradient needs the layer's input. Caching a copy (not a reference) also protects it from later changes to the caller's list.
+  whyWrong:
+    "0": The output is not part of the dense weight rule. It is the activation layers like tanh that use their output.
+    "1": dW cannot be computed from W and dY alone.
+    "3": The layer only needs the incoming gradient dY, not the loss itself.
+- id: why-backward-adds
+  question: Why do backward methods add into stored gradients instead of overwriting them?
+  options:
+  - It is faster than assigning
+  - It hides bugs in the forward pass
+  - It makes zero_grad unnecessary
+  - A parameter used in several places collects the sum of the gradient contributions
+  answer: 3
+  explanation: Gradients from different uses add up. Adding everywhere gets that right automatically, and also allows deliberate gradient accumulation. The price is that you must zero the grads between steps.
+  whyWrong:
+    "0": Speed is not the reason; adding and assigning cost about the same.
+    "1": Adding does not hide anything; a missing zero_grad actually causes a bug.
+    "2": It is exactly why zero_grad is needed.
+- id: loss-at-init
+  question: A 5-class classifier with small random weights starts with a loss of 9.7. What does this suggest?
+  options:
+  - Something is wrong; near-equal logits should give about log(5), roughly 1.6
+  - Nothing, high starting losses are normal
+  - The learning rate is too small
+  - The model has already overfit
+  answer: 0
+  explanation: With near-equal logits every class gets about 1/5 probability, so the cross-entropy is about log(5). A loss far above that points to a bug, wrong labels or a bad initial scale.
+  whyWrong:
+    "1": CS231n and Karpathy's recipe both use the loss at initialisation as a sanity check exactly because it is predictable.
+    "2": No training step has happened yet, so the learning rate has not acted.
+    "3": Overfitting shows up after training, as a gap between training and validation loss.
+- id: batch-size-effect
+  question: You halve the batch size and keep everything else the same. Which is the most accurate expectation?
+  options:
+  - Each update becomes exactly twice as large
+  - Each epoch does twice as many updates, each with a noisier gradient estimate
+  - Each epoch does half as many updates
+  - Nothing changes, because the loss is a mean
+  answer: 1
+  explanation: An epoch has ceil(N / B) updates, so halving B doubles them. Each uses fewer examples, so its gradient is a noisier estimate. Because the loss is a mean, the gradient's size does not simply double.
+  whyWrong:
+    "0": The mean loss keeps the gradient's scale roughly the same; only its noise changes.
+    "2": Smaller batches mean more updates per epoch, not fewer.
+    "3": The mean fixes the scale, but the number of steps and the noise still change.
+- id: overfitting-curve
+  question: Training loss keeps falling, while validation loss fell for 10 epochs and has been rising since. What is the diagnosis?
+  options:
+  - Underfitting; make the model larger
+  - The learning rate is too small
+  - Overfitting; regularise, add data or stop near the validation minimum
+  - A bug in the softmax
+  answer: 2
+  explanation: A growing gap between training and validation loss is the classic sign of overfitting. Weight decay, dropout, more data and early stopping are the usual first responses.
+  whyWrong:
+    "0": Underfitting shows high losses on both sets, not a falling training loss.
+    "1": A small learning rate slows the training loss; it does not make validation rise.
+    "3": A softmax bug would usually break the training loss too.
+- id: decay-the-biases
+  question: In the update W <- W - lr * (dW + weight_decay * W), why do most recipes leave the biases out of the decay?
+  options:
+  - Biases have no gradient
+  - Decaying biases makes training diverge
+  - Frameworks do not allow it
+  - A bias only shifts a unit's output and does not control how strongly an input is used, so shrinking it does not reduce sensitivity
+  answer: 3
+  explanation: D2L and CS231n both explain that the penalty is meant to shrink how much the model depends on its inputs, which is the weights' job. CS231n adds that decaying biases rarely hurts much, but it is not needed.
+  whyWrong:
+    "0": Biases do have gradients; db is the column sum of dY.
+    "1": It usually does no harm; it is just not useful.
+    "2": Frameworks apply decay to whatever parameters you give it; you use parameter groups to exclude biases.
+- id: dropout-eval-mode
+  question: What does inverted dropout do in evaluation mode?
+  options:
+  - It acts as the identity and passes its input through unchanged
+  - It drops units with the same probability as in training
+  - It multiplies every activation by p
+  - It divides every activation by 1 - p
+  answer: 0
+  explanation: Inverted dropout already rescales survivors by 1 / (1 - p) during training, so the expected activation is unchanged. At evaluation time nothing needs to be done.
+  whyWrong:
+    "1": That makes predictions random and is the bug that model.eval() exists to prevent.
+    "2": Scaling at test time belongs to the original, non-inverted form; inverted dropout does its scaling during training.
+    "3": That would make evaluation activations too large; the division happens only on kept units during training.
+- id: eval-versus-no-grad
+  question: During validation in PyTorch, what does model.eval() do that torch.no_grad() does not?
+  options:
+  - It stops autograd from recording the graph
+  - It switches modules like Dropout and BatchNorm to their evaluation behaviour
+  - It zeroes the gradients
+  - It frees the optimizer state
+  answer: 1
+  explanation: The autograd notes say eval() changes behaviour only for certain modules and does not disable gradient recording. no_grad (or inference_mode) is what skips the graph, so you usually use both.
+  whyWrong:
+    "0": That is what no_grad and inference_mode do; eval() does not.
+    "2": Zeroing gradients is zero_grad's job.
+    "3": eval() does not touch the optimizer.
+- id: predict-batch-sizes
+  kind: predict-output
+  question: What does this print?
+  code: |
+    n, bs = 10, 4
+    print([len(range(n)[s:s + bs]) for s in range(0, n, bs)])
+  options:
+  - '[4, 4, 4]'
+  - '[4, 4]'
+  - '[4, 4, 2]'
+  - '[3, 3, 4]'
+  answer: 2
+  explanation: Slicing past the end just stops early, so the starts 0, 4 and 8 give batches of 4, 4 and 2. The last batch is smaller, like DataLoader's default drop_last=False.
+  whyWrong:
+    "0": There are only 2 items left after 8, so the last slice has length 2.
+    "1": That drops the last incomplete batch, like drop_last=True.
+    "3": Slicing in steps of 4 does not spread the remainder out.
+- id: predict-loss-at-init
+  kind: predict-output
+  question: Four equal logits, true class 2. What does this print?
+  code: |
+    import math
+    logits = [0.0, 0.0, 0.0, 0.0]
+    print(round(math.log(sum(math.exp(z) for z in logits)) - logits[2], 3))
+  options:
+  - "0.25"
+  - "0.0"
+  - "2.303"
+  - "1.386"
+  answer: 3
+  explanation: The cross-entropy is log(sum(exp(z))) - z[y] = log(4) - 0, which is about 1.386. Equal logits give log(k) for k classes, the number to expect at initialisation.
+  whyWrong:
+    "0": 0.25 is the probability of each class, not the loss.
+    "1": The loss is 0 only when the true class gets probability 1.
+    "2": 2.303 is log(10), for ten classes.
+- id: predict-accumulate
+  kind: predict-output
+  question: Each backward call adds 3.0 to the gradient. Nobody calls zero_grad. What is printed?
+  code: |
+    class Param:
+        def __init__(self):
+            self.grad = 0.0
+
+    w = Param()
+    for step in range(2):
+        w.grad += 3.0   # backward adds
+    print(w.grad)
+  options:
+  - "6.0"
+  - "3.0"
+  - "0.0"
+  - "9.0"
+  answer: 0
+  explanation: Both calls add 3.0, so the gradient is 6.0. In a training loop, the second step would use the sum of both steps' gradients, which is why zero_grad is needed.
+  whyWrong:
+    "1": That would be the result if backward overwrote the gradient, or if it were zeroed in between.
+    "2": Nothing resets the gradient to zero.
+    "3": There are two additions, not three.
+- id: predict-inverted-dropout
+  kind: predict-output
+  question: Inverted dropout with drop probability p = 0.25 and a fixed keep pattern. What is printed?
+  code: |
+    p = 0.25
+    x = [8.0, 8.0, 8.0, 8.0]
+    keep = [True, False, True, True]
+    print([v / (1 - p) if k else 0.0 for v, k in zip(x, keep)])
+  options:
+  - '[6.0, 0.0, 6.0, 6.0]'
+  - '[10.666666666666666, 0.0, 10.666666666666666, 10.666666666666666]'
+  - '[8.0, 0.0, 8.0, 8.0]'
+  - '[32.0, 0.0, 32.0, 32.0]'
+  answer: 1
+  explanation: Kept values are divided by 1 - p = 0.75, so 8 becomes about 10.667. The dropped one becomes 0. On average the output equals the input.
+  whyWrong:
+    "0": That multiplies by 1 - p instead of dividing.
+    "2": That drops without rescaling, so the expected activation would shrink.
+    "3": That divides by p instead of 1 - p.
+- id: predict-weight-decay-step
+  kind: predict-output
+  question: One SGD step with L2 weight decay. What does this print?
+  code: |
+    w, grad, lr, wd = 2.0, 0.5, 0.1, 0.1
+    w = w - lr * (grad + wd * w)
+    print(round(w, 4))
+  options:
+  - "1.95"
+  - "1.98"
+  - "1.93"
+  - "2.0"
+  answer: 2
+  explanation: The decayed gradient is 0.5 + 0.1 * 2.0 = 0.7, and 2.0 - 0.1 * 0.7 = 1.93. It is the same as (1 - lr * wd) * w - lr * grad.
+  whyWrong:
+    "0": That is the step without weight decay.
+    "1": That is only the decay part, without the gradient.
+    "3": The weight does change; both the gradient and the decay move it.
+- id: spot-bug-no-zero-grad
+  kind: spot-bug
+  question: This loop trains, but the loss soon jumps around wildly and the steps keep growing. What is the bug?
+  code: |
+    for epoch in range(epochs):
+        for xb, yb in batches(epoch):
+            logits = net.forward(xb)
+            loss, dlogits = softmax_cross_entropy(logits, yb)
+            net.backward(dlogits)
+            net.step(lr)
+  options:
+  - The loss must be computed before the forward pass
+  - net.step must come before net.backward
+  - The batches should not be reshuffled each epoch
+  - net.zero_grad() is never called, so every step uses the sum of all past gradients
+  answer: 3
+  explanation: backward adds into the stored gradients. Without zero_grad, step k uses the sum of k batches' gradients, so steps grow and training becomes unstable.
+  whyWrong:
+    "0": The loss needs the logits, so it must come after forward.
+    "1": step needs the gradients, so it must come after backward.
+    "2": Reshuffling every epoch is the right thing to do.
+- id: spot-bug-shuffle-once
+  kind: spot-bug
+  question: The author wants a new order every epoch. What is wrong?
+  code: |
+    order = batch_indices(len(X), batch_size, 0, seed)
+    for epoch in range(epochs):
+        for batch in order:
+            train_on(batch)
+  options:
+  - The order is computed once, outside the loop, so every epoch sees the same batches
+  - batch_size should be len(X)
+  - The seed must be 0
+  - Fisher-Yates cannot shuffle indices
+  answer: 0
+  explanation: Calling batch_indices once fixes one order for all epochs. Move the call inside the loop and pass the epoch number, so each epoch gets its own reproducible order.
+  whyWrong:
+    "1": That would be full-batch training, a different method, and would not fix the order.
+    "2": Any fixed seed is fine; the epoch must vary.
+    "3": Fisher-Yates is exactly the standard way to shuffle a list of indices.
+- id: spot-bug-validate-in-train-mode
+  kind: spot-bug
+  question: Validation loss is noisy from epoch to epoch and worse than expected, even late in training. The model has dropout. What is the bug?
+  code: |
+    for epoch in range(epochs):
+        model.train()
+        train_one_epoch(model)
+        with torch.no_grad():
+            val = evaluate(model, val_loader)
+  options:
+  - torch.no_grad() turns dropout on
+  - model.eval() is missing before evaluate, so dropout is still dropping units
+  - model.train() must be called after evaluate only
+  - The validation set should be shuffled
+  answer: 1
+  explanation: no_grad stops gradient recording but does not change module behaviour. Dropout stays in training mode, so validation predictions are random and pessimistic. Call model.eval() before evaluating and model.train() again before training.
+  whyWrong:
+    "0": no_grad has no effect on dropout's mode.
+    "2": It is already called at the start of each epoch; the missing call is eval().
+    "3": Shuffling validation data does not change the loss over the whole set.
+- id: spot-bug-db-averaged
+  kind: spot-bug
+  question: A Dense layer's gradient check fails by exactly a factor of n (the batch size) for the bias. The loss already divides by n. What is the bug?
+  code: |
+    def backward(self, dY):
+        n = len(dY)
+        for j in range(len(self.b)):
+            self.db[j] += sum(row[j] for row in dY) / n
+        ...
+  options:
+  - db should be the sum of each row instead
+  - db must be overwritten, not added
+  - The 1/n is applied twice; the layer should only sum dY over the batch
+  - The bias should not have a gradient
+  answer: 2
+  explanation: dlogits already contains the 1/n of the mean loss. The dense layer must sum over the batch rows; dividing again makes db n times too small.
+  whyWrong:
+    "0": Summing each row gives one number per example, the wrong axis and length.
+    "1": Adding is the right contract; the problem is the extra division.
+    "3": The bias has a gradient, the column sums of dY.

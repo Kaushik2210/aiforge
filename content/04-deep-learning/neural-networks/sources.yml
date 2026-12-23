@@ -1,0 +1,146 @@
+- title: "Dive into Deep Learning: Multilayer Perceptrons"
+  url: "https://d2l.ai/chapter_multilayer-perceptrons/mlp.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Hidden layers, why stacked affine layers collapse without an activation, and the universal approximation statement with its caveats (width not bounded, nothing about learnability or generalisation, depth versus width citing Telgarsky 2016)."
+
+- title: "Dive into Deep Learning, 4.6: Dropout"
+  url: "https://d2l.ai/chapter_multilayer-perceptrons/dropout.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Inverted dropout (survivors divided by 1 - p, expectation unchanged), dropout off at test time, placement after hidden ReLUs with 0.2 and 0.5 in the example model, and the link to noise injection."
+
+- title: "Dive into Deep Learning: Weight Decay"
+  url: "https://d2l.ai/chapter_linear-regression/weight-decay.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "The (lambda / 2) ||w||^2 penalty, the update w <- (1 - eta lambda) w - eta grad, why the bias is not penalised, and how frameworks expose weight decay in the optimiser."
+
+- title: "Dive into Deep Learning, 4.5: Generalization in Deep Learning"
+  url: "https://d2l.ai/chapter_multilayer-perceptrons/generalization-deep.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Early stopping with a patience window and restoring the best checkpoint, the label-noise experiment (clean examples fitted first), networks fitting random labels, and the grokking exception."
+
+- title: "Stanford CS231n notes: Neural Networks Part 1 (setting up the architecture)"
+  url: "https://cs231n.github.io/neural-networks-1/"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "The neuron model, layer-wise organisation, the convention of not counting the input layer, universal approximation citing Cybenko, and the advice to control overfitting with regularisation rather than smaller networks."
+
+- title: "Stanford CS231n notes: Neural Networks Part 2 (data and loss)"
+  url: "https://cs231n.github.io/neural-networks-2/"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "L2 regularisation and its gradient, not regularising biases, inverted dropout with p as the keep probability and p = 0.5 as a default to tune, and the softmax loss."
+
+- title: "Stanford CS231n notes: Neural Networks Part 3 (learning and evaluation)"
+  url: "https://cs231n.github.io/neural-networks-3/"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Sanity checks: loss at chance (2.302 for 10 classes), overfitting about 20 examples first; reading loss curves and the train/validation gap; smaller batches giving noisier curves."
+
+- title: "Srivastava, Hinton, Krizhevsky, Sutskever and Salakhutdinov: Dropout: A Simple Way to Prevent Neural Networks from Overfitting (JMLR 15(56):1929-1958, 2014)"
+  url: "https://jmlr.org/papers/v15/srivastava14a.html"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Abstract only: dropout as sampling thinned networks that share weights, one unthinned network with scaled weights at test time, and the reported gains across vision, speech, documents and biology."
+
+- title: "Hinton et al.: Improving neural networks by preventing co-adaptation of feature detectors (arXiv 1207.0580, 2012)"
+  url: "https://arxiv.org/abs/1207.0580"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Abstract only: randomly omitting half of the feature detectors on each training case to prevent co-adaptation. Cited by the PyTorch Dropout docs."
+
+- title: "Cybenko: Approximation by superpositions of a sigmoidal function (Mathematics of Control, Signals and Systems, 1989)"
+  url: "https://doi.org/10.1007/BF02551274"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Abstract only, read through the Semantic Scholar record because the publisher page needs a login: finite sums of a sigmoidal function of affine maps approximate continuous functions on the unit hypercube, so one hidden layer suffices in principle."
+
+- title: "Karpathy: A Recipe for Training Neural Networks (2019)"
+  url: "https://karpathy.github.io/2019/04/25/recipe/"
+  type: blog
+  primary: false
+  verifiedOn: 2026-12-23
+  readFor: "A practitioner's step-by-step process: fix the seed, verify the loss at init, input-independent baselines, overfit one batch, then regularise (dropout, weight decay, early stopping)."
+
+- title: "PyTorch 2.16 docs: torch.nn.Module"
+  url: "https://docs.pytorch.org/docs/2.16/generated/torch.nn.Module.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "train(mode=True), eval() as equivalent to train(False) and affecting only some modules such as Dropout and BatchNorm, the training flag, parameters(), named_parameters() and zero_grad(set_to_none=True)."
+
+- title: "PyTorch 2.16 docs: torch.nn.Dropout"
+  url: "https://docs.pytorch.org/docs/2.16/generated/torch.nn.Dropout.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Dropout(p=0.5, inplace=False): p is the probability of zeroing, outputs scaled by 1 / (1 - p) during training, identity in evaluation."
+
+- title: "PyTorch 2.16 docs: torch.nn.Sequential, torch.nn.Linear and torch.nn.CrossEntropyLoss"
+  url: "https://docs.pytorch.org/docs/2.16/generated/torch.nn.Sequential.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Sequential feeds each module's output to the next. Also read: the Linear page (weight stored as out_features x in_features, y = x A^T + b) and the CrossEntropyLoss page (unnormalised logits, reduction='mean' by default)."
+
+- title: "PyTorch 2.16 docs: torch.optim.SGD"
+  url: "https://docs.pytorch.org/docs/2.16/generated/torch.optim.SGD.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "The signature with weight_decay=0 by default, and the algorithm that adds weight_decay times the parameter to the gradient; parameter groups can carry their own weight_decay."
+
+- title: "PyTorch 2.16 docs: torch.utils.data (DataLoader)"
+  url: "https://docs.pytorch.org/docs/2.16/utils/data.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "DataLoader defaults batch_size=1, shuffle=False, drop_last=False; shuffle=True reshuffles every epoch; drop_last=False keeps a smaller last batch; the generator argument."
+
+- title: "PyTorch 2.16 notes: Reproducibility"
+  url: "https://docs.pytorch.org/docs/2.16/notes/randomness.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "No guarantee of identical results across releases or platforms; seeding torch, random and NumPy; use_deterministic_algorithms; cudnn.benchmark; seeding DataLoader workers and passing a generator."
+
+- title: "PyTorch 2.16 notes: Autograd mechanics (evaluation mode and disabling gradients)"
+  url: "https://docs.pytorch.org/docs/2.16/notes/autograd.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "model.eval() changes module behaviour but does not disable gradient recording; no_grad and inference_mode do that."
+
+- title: "Bachmann, Anagnostidis and Hofmann: Scaling MLPs: A Tale of Inductive Bias (arXiv 2306.13575, 2023)"
+  url: "https://arxiv.org/abs/2306.13575"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Abstract only: plain MLPs improve a lot with scale (about 95% CIFAR-10, 82% CIFAR-100, 58% ImageNet ReaL), on a single GPU."
+
+- title: "Tolstikhin et al.: MLP-Mixer: An all-MLP Architecture for Vision (arXiv 2105.01601, 2021)"
+  url: "https://arxiv.org/abs/2105.01601"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Abstract only: an image model built from MLPs that mix features within patches and across patches, competitive when trained at scale or with modern regularisation."
+
+- title: "Liu et al.: KAN: Kolmogorov-Arnold Networks (arXiv 2404.19756, 2024)"
+  url: "https://arxiv.org/abs/2404.19756"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-23
+  readFor: "Abstract only: learnable spline activations on edges instead of fixed activations on nodes, with the authors' claims about accuracy, scaling and interpretability."

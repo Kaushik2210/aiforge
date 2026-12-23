@@ -1,0 +1,39 @@
+- question: "Walk me through a minimal neural network library you could write without a framework."
+  modelAnswer: "Every layer exposes the same interface: forward computes the output and caches what backward needs, backward takes the gradient of the loss with respect to the output, returns the gradient with respect to the input and adds the parameter gradients into stored buffers, and params lists value and gradient pairs. A dense layer caches its input; ReLU caches where its input was positive. A Sequential container runs forward in order and backward in reverse. The loss, softmax with cross-entropy, returns the loss and the gradient of the logits. An optimiser walks the parameter pairs to zero gradients and apply SGD in place."
+  followUps: ["Why should forward cache a copy of its input?", "How would you add a new layer type without touching the container?"]
+
+- question: "Why do frameworks accumulate gradients instead of overwriting them, and what does that cost you?"
+  modelAnswer: "A value used in several places needs the sum of the gradients from each use, so the simplest rule that is always correct is to add. It also enables gradient accumulation across several small batches to simulate a large one. The cost is that gradients from the previous step are still there, so you must call zero_grad every step; forgetting it makes each step use the sum of all past gradients."
+  followUps: ["How would you accumulate over four micro-batches correctly?", "What does set_to_none change in PyTorch's zero_grad?"]
+
+- question: "What does the universal approximation theorem tell you, and what does it not?"
+  modelAnswer: "It says a network with one hidden layer and a suitable non-linear activation can approximate any continuous function on a compact set to any accuracy, if the layer is wide enough; Cybenko proved a version for sigmoidal activations in 1989. It does not bound how many units are needed, which can be enormous, it does not say gradient descent will find those weights, and it says nothing about generalisation from finite data. In practice depth is often more parameter-efficient than width."
+  followUps: ["Why is a non-linearity needed at all?", "Give an intuition for why depth can be more efficient than width."]
+
+- question: "You start training a 10-class classifier and the first loss is 45. What do you do?"
+  modelAnswer: "With small random weights the logits are nearly equal, so the loss should be close to log(10), about 2.3. A loss of 45 means something is wrong before training even starts: the initial weights may be far too large, the labels may be wrong or out of range, the loss may be summed instead of averaged, or the softmax may be broken. I would check the initial logits' scale, the loss reduction and a few labels by hand, then try to overfit a tiny batch."
+  followUps: ["What loss would you expect for a balanced binary problem?", "How can the final layer's bias be initialised to help with an imbalanced dataset?"]
+
+- question: "How does batch size affect training?"
+  modelAnswer: "An epoch has about N divided by B updates, so a smaller batch gives more updates per epoch, each based on a noisier estimate of the full gradient. Larger batches give smoother, more parallel and more memory-hungry steps. With a mean loss the gradient scale does not grow with the batch, but the best learning rate still often changes with batch size, so the two are tuned together. Very small batches make the loss curve noisy."
+  followUps: ["What happens to the last batch when N is not divisible by B?", "Why do we reshuffle every epoch?"]
+
+- question: "How do you tell overfitting from underfitting, and what do you do about each?"
+  modelAnswer: "I compare training and validation curves on held-out data. If training loss keeps falling while validation loss flattens and rises, the model is overfitting: I add weight decay or dropout, get more or augmented data, or stop early at the best validation epoch. If both losses stay high and close, it is underfitting or a bug: I first check that the model can overfit a tiny batch, then make it larger or train longer."
+  followUps: ["Why must the validation set never influence training?", "What would make validation loss look better than training loss?"]
+
+- question: "Explain L2 weight decay and how it is implemented in SGD."
+  modelAnswer: "It adds lambda over two times the sum of squared weights to the loss. Its gradient is lambda times the weight, so the update becomes w minus learning rate times the gradient plus lambda w, which is the same as shrinking w by a factor 1 minus learning rate times lambda before the usual step. Biases are usually left out because they only shift outputs. PyTorch's SGD has a weight_decay argument that adds lambda times the parameter to the gradient, and parameter groups let you exclude biases. For adaptive optimisers like Adam the penalty and the decay are not equivalent, which is why AdamW decouples them."
+  followUps: ["Why is it called weight decay?", "How would you exclude biases and normalisation parameters in PyTorch?"]
+
+- question: "How does dropout work, and why does it behave differently at test time?"
+  modelAnswer: "During training, each activation is zeroed with probability p, and with inverted dropout the survivors are divided by 1 minus p so the expected activation stays the same. Srivastava and colleagues describe this as training many thinned networks that share weights. At test time we want one deterministic prediction that approximates their average, so dropout becomes the identity, which is correct because the scaling already happened during training. In PyTorch that is what model.eval() switches."
+  followUps: ["What goes wrong if you validate in training mode?", "What does p mean in nn.Dropout versus the CS231n notes?"]
+
+- question: "What is early stopping, and how would you choose the patience?"
+  modelAnswer: "I evaluate on the validation set each epoch, keep the parameters from the best epoch, and stop once there has been no improvement for patience epochs. Small patience saves compute but can stop during a temporary plateau or a noisy dip; large patience costs more epochs but is more robust. I choose it relative to how noisy the validation curve is and how expensive an epoch is, and I always restore the best checkpoint rather than the last one."
+  followUps: ["How do you break ties between equally good epochs?", "Can validation accuracy improve long after training accuracy saturates?"]
+
+- question: "How would you make a training run reproducible?"
+  modelAnswer: "Seed every random generator involved: the framework's, Python's random and NumPy's. For a data loader, pass a seeded generator and seed each worker. Ask the framework for deterministic algorithms where possible and disable autotuning such as cudnn benchmark, accepting some speed cost. Record the seeds, code version, data version and library versions with the run. Even then, PyTorch's own notes say exact reproducibility is not guaranteed across releases or platforms, so compare runs with some tolerance."
+  followUps: ["Why does a DataLoader with workers need extra seeding?", "Is reproducibility the same as determinism on one machine?"]

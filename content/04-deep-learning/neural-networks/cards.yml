@@ -1,0 +1,32 @@
+- { id: c-neuron, front: "What does one neuron compute?", back: "A weighted sum of its inputs plus a bias, passed through a non-linear activation such as ReLU." }
+- { id: c-layer, front: "What is a dense layer, in one formula?", back: "Y = act(X W + b): many neurons side by side, all reading the same inputs." }
+- { id: c-mlp, front: "What is an MLP?", back: "A multilayer perceptron: a stack of fully connected layers with non-linear activations between them." }
+- { id: c-layer-count, front: "How many layers does a '2-layer net' have, by the CS231n convention?", back: "Two layers with weights (one hidden, one output). The input is not counted." }
+- { id: c-collapse, front: "Why do two linear layers with no activation collapse?", back: "Two affine maps in a row are one affine map: X (W1 W2) + (b1 W2 + b2)." }
+- { id: c-uat, front: "What does universal approximation say?", back: "A wide enough one-hidden-layer network with a suitable non-linear activation can approximate any continuous function on a compact set." }
+- { id: c-uat-caveat, front: "What does universal approximation NOT say?", back: "How many units you need, whether gradient descent finds the weights, or whether the result generalises." }
+- { id: c-interface, front: "The layer interface in this quest?", back: "forward(X) computes and caches; backward(dY) returns dX and adds into grads; params() lists (value, grad) pairs; training flag." }
+- { id: c-dense-cache, front: "What does Dense cache in forward, and why a copy?", back: "Its input X, because dW = X^T dY. A copy, so later edits to the caller's list cannot change the gradient." }
+- { id: c-sequential, front: "What does Sequential do?", back: "Runs layers in order for forward and in reverse for backward, returning the input gradient." }
+- { id: c-accumulate, front: "Why does backward add into grads?", back: "A parameter used in several places collects the sum of its contributions. Adding gets this right everywhere." }
+- { id: c-zero-grad, front: "What happens if you forget zero_grad?", back: "Each step uses the sum of all past gradients, so steps grow and training becomes unstable." }
+- { id: c-loop, front: "The basic training loop, in order?", back: "forward, loss, zero_grad, backward, step, for every mini-batch of every epoch." }
+- { id: c-one-over-n, front: "Where does the 1/n of a mean loss go in a layer library?", back: "Once, into dlogits. Dense backward then sums over the batch and never divides again." }
+- { id: c-loss-init, front: "Loss to expect at initialisation for k-class softmax?", back: "About log(k): 2.30 for 10 classes, 0.69 for 2. Far above that suggests a bug or a bad initial scale." }
+- { id: c-overfit-batch, front: "Why overfit one tiny batch first?", back: "A correct model should drive the loss near zero on about 20 examples. If it cannot, suspect a bug before anything else." }
+- { id: c-epoch, front: "What is an epoch, and how many steps does it have?", back: "One pass over the training set: ceil(N / B) steps for N examples and batch size B." }
+- { id: c-last-batch, front: "What happens to the last batch when N is not a multiple of B?", back: "It is smaller, unless you drop it (DataLoader's drop_last=True)." }
+- { id: c-shuffle, front: "Why reshuffle every epoch?", back: "So batches differ between epochs and sorted data does not push the model one way, then the other." }
+- { id: c-batch-size, front: "What does a smaller batch change?", back: "More updates per epoch, noisier gradient estimates, less memory per step; the best learning rate may change too." }
+- { id: c-val-gap, front: "Training loss falls, validation loss rises. Diagnosis?", back: "Overfitting. Regularise (weight decay, dropout), get more data, or stop early." }
+- { id: c-underfit, front: "Both losses high and close together. Diagnosis?", back: "Underfitting, or a bug: the model is too small or not learning." }
+- { id: c-weight-decay, front: "SGD update with L2 weight decay?", back: "W <- W - lr * (dW + lambda * W), the same as (1 - lr * lambda) W - lr * dW." }
+- { id: c-decay-bias, front: "Are biases usually decayed?", back: "No. A bias only shifts the output; it does not control how strongly an input is used." }
+- { id: c-dropout, front: "What does inverted dropout do in training mode?", back: "Zeroes each activation with probability p and divides the survivors by 1 - p, so the expected value is unchanged." }
+- { id: c-dropout-eval, front: "What does inverted dropout do in eval mode?", back: "Nothing: it is the identity." }
+- { id: c-dropout-p, front: "What does p mean in torch.nn.Dropout(p)?", back: "The probability of zeroing an element (default 0.5). Some texts, like CS231n, use p for keeping instead." }
+- { id: c-early-stop, front: "What is early stopping?", back: "Track validation loss, keep the best epoch's parameters, and stop when it has not improved for patience epochs." }
+- { id: c-tie, front: "In this quest's early stopping, what does a tie do?", back: "Nothing: only a strictly lower loss is an improvement, so the earlier epoch stays the best." }
+- { id: c-eval-no-grad, front: "model.eval() versus torch.no_grad()?", back: "eval() changes module behaviour (dropout, batch norm); no_grad() stops recording the autograd graph. Use both for validation." }
+- { id: c-reproducible, front: "How do you make a PyTorch run as repeatable as possible?", back: "Seed torch, random and NumPy; seed the DataLoader's generator and workers; request deterministic algorithms. Not guaranteed across releases or platforms." }
+- { id: c-minitorch, front: "How does minitorch differ from the library you build here?", back: "minitorch uses autograd on every tensor operation instead of hand-written layer backward methods, and has no dropout or train/eval mode." }

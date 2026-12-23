@@ -1,0 +1,22 @@
+id: neural-networks-boss
+passMark: 0.8
+timeLimitSeconds: 1800
+quizItems:
+  - why-nonlinearity
+  - what-dense-caches
+  - loss-at-init
+  - dropout-eval-mode
+  - predict-batch-sizes
+  - predict-accumulate
+  - predict-inverted-dropout
+  - predict-weight-decay-step
+  - spot-bug-no-zero-grad
+  - spot-bug-shuffle-once
+  - spot-bug-validate-in-train-mode
+challenges:
+  - layer-api
+  - minibatch-training
+interleaveFrom:
+  - backpropagation
+  - numpy-and-vectorization
+  - gradient-descent

@@ -1,0 +1,611 @@
+---
+id: neural-networks
+title: Neural networks from scratch
+realm: 4
+zone: Deep learning foundations
+prerequisites: [backpropagation, numpy-and-vectorization]
+estimatedMinutes: 180
+verifiedOn: 2026-12-23
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "A neuron computes a weighted sum of its inputs plus a bias and passes it through a non-linear activation. A layer is many neurons side by side, Y = act(X W + b); a multilayer perceptron (MLP) stacks layers."
+  - "Without a non-linearity between them, two linear layers collapse into one linear layer. The activation is what lets depth add expressive power."
+  - "A good network library gives every layer the same small interface: forward(X) computes the output and caches what backward needs; backward(dY) returns dX and adds the parameter gradients into stored grads. A container such as Sequential chains layers forward and runs them in reverse for backward."
+  - "Gradients accumulate: backward adds into the grads, so you zero them before each step. Training is the loop forward, loss, backward, step, zero_grad, over shuffled mini-batches, epoch after epoch."
+  - "Generalisation is measured on data the model did not train on. A widening gap between training and validation loss means overfitting; weight decay, dropout and early stopping are the standard first tools against it."
+  - "Debug in small steps: check that the loss at initialisation is about log(number of classes), overfit one tiny batch, and run a gradient check before training at scale."
+coreComplexity:
+  - "A dense layer with d inputs and m outputs on a batch of n rows costs about n * d * m multiply-adds forward and about twice that backward (dX and dW). An MLP costs the sum over its layers."
+  - "One epoch over N examples with batch size B is ceil(N / B) parameter updates. Smaller batches mean more, noisier updates per epoch; larger batches mean fewer, smoother updates and more memory per step."
+  - "Parameter count of a dense layer is d * m + m. Parameters do not depend on the batch; stored activations grow with batch size times total width."
+  - "Weight decay adds one multiply-add per weight per step. Inverted dropout adds one random draw and one multiply per activation during training and nothing at evaluation time."
+  - "Early stopping costs one validation pass per epoch (or per evaluation interval) plus storing one copy of the best parameters."
+explainItBack:
+  prompt: "In 5 to 7 sentences, explain to a classmate how a small network library is put together and trained. Use the words layer, forward, backward, zero_grad, mini-batch, epoch and validation, and say what dropout does differently in training and evaluation mode."
+  rubric:
+    - "Says each layer has a forward that computes the output and caches what backward needs, and a backward that returns the input gradient and stores (adds) parameter gradients."
+    - "Explains that gradients accumulate, so zero_grad must run every step, and describes the loop forward, loss, backward, step."
+    - "Explains mini-batches and epochs, including reshuffling each epoch and that the last batch may be smaller."
+    - "Explains that validation data shows overfitting, and that dropout randomly zeroes and rescales activations only in training mode, acting as the identity in evaluation mode."
+miniGame: none-yet
+bossId: neural-networks-boss
+---
+
+# Neural networks from scratch
+
+> **Realm 4, Deep Learning.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "Last time we walked the path backwards," Mira says.
+> "Today we build the path itself: stones that fit together, a gate that says
+> when to rest, and a map of where travellers usually get lost."
+
+In [Backpropagation](/quests/backpropagation/) you derived the backward rule for a
+dense layer, ReLU, tanh and softmax with cross-entropy. This quest does **not**
+re-teach the chain rule; go back there whenever a gradient looks mysterious.
+Here you turn those rules into a small, reusable **library** and then into a
+**training loop** that works on real-shaped problems: mini-batches, epochs,
+regularisation, early stopping and debugging habits. From
+[NumPy and vectorization](/quests/numpy-and-vectorization/) you already know the
+shapes; here we write them out as plain lists so every number is visible.
+
+<Callout type="note" title="Honest about the browser">
+The code editor on this site runs Python in your browser (Pyodide). It has no
+NumPy and no PyTorch, so the challenges use plain Python lists of rows. That is
+slow but exact. PyTorch and NumPy samples in this lesson are read-only and marked
+*NOT RUNNABLE HERE*; their outputs are not shown because they were not run for
+this lesson. Try them on your own computer.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**A neuron is a tiny vote.** It looks at a few numbers, weighs each one (a
+weight), adds a bias, and then decides how strongly to "fire" with an activation
+function. The Stanford CS231n notes describe exactly this: a weighted sum plus a
+bias, then a non-linearity such as ReLU.
+
+**A layer is a committee.** Put many neurons side by side, each with its own
+weights, all looking at the same inputs. Their outputs become the inputs of the
+next committee. A stack of such fully connected layers is a *multilayer
+perceptron* (MLP). By the CS231n naming convention, you count the layers with
+weights and leave out the input, so "a 2-layer net" has one hidden layer and one
+output layer.
+
+**Why the non-linearity matters.** Feed a number through two linear steps and you
+get... one linear step.
+
+```python
+# plain Python
+def linear(x, w, b):
+    return w * x + b
+
+for x in [-1.0, 0.0, 2.0]:
+    two = linear(linear(x, 3.0, 1.0), -2.0, 0.5)
+    one = linear(x, -6.0, -1.5)
+    print(x, two, one)
+# -1.0 4.5 4.5
+# 0.0 -1.5 -1.5
+# 2.0 -13.5 -13.5
+```
+
+Two layers with weights 3 and -2 behave exactly like one layer with weight -6.
+The *Dive into Deep Learning* (D2L) chapter on MLPs shows the same thing with
+matrices: without an activation, stacked affine layers are still one affine map.
+Put a ReLU between them and things change. Three ReLUs can already build a bump:
+
+```python
+# plain Python
+def relu(v):
+    return max(0.0, v)
+
+def bump(x):
+    return relu(x) - 2 * relu(x - 1) + relu(x - 2)
+
+print([bump(x) for x in [-1.0, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0]])
+# [0.0, 0.0, 0.5, 1.0, 0.5, 0.0, 0.0]
+```
+
+Add enough bumps of different heights and positions and you can trace almost any
+curve. That is the intuition behind the **universal approximation** results.
+
+**Universal approximation, carefully.** Cybenko (1989) proved that sums of a
+sigmoid-shaped function applied to affine maps, which is a network with one
+hidden layer, can approximate any continuous function on the unit cube as closely
+as you like. D2L states the modern version (any continuous non-polynomial
+activation, citing Leshno and colleagues) and adds the caveats that matter:
+
+- the theorem does not say **how many** hidden units you need, and that number can
+  be enormous;
+- it says nothing about whether **gradient descent will find** those weights;
+- it says nothing about whether the result **generalises** from finite data.
+
+CS231n calls the property mathematically cute but weak as an explanation of why
+networks work in practice. So treat it as "MLPs are not hopelessly limited", not
+"MLPs solve everything".
+
+<Callout type="tip" title="Mira's rule of thumb">
+Linear layers give a network its knobs; activations give it its shape; data and
+the training loop decide which shape it ends up with.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### One layer, one interface
+
+A library becomes easy to use when every piece fits the same socket. Here is the
+socket we use all quest (and in the first challenge):
+
+| Method | What it does | What it must remember |
+|---|---|---|
+| `forward(X)` | returns the output | whatever `backward` will need |
+| `backward(dY)` | returns `dX` and **adds** into the parameter grads | nothing new |
+| `params()` | list of `(value, grad)` pairs, the layer's own lists | |
+| `training` | `True` or `False`; changes how some layers behave | |
+
+What each layer remembers follows from the backprop rules:
+
+- **Dense** (`Y = X W + b`) needs its input `X` to compute `dW = X^T dY`, so
+  `forward` caches a **copy** of `X`. It stores `W`, `b`, `dW` and `db`.
+- **ReLU** needs to know where its input was positive. It has no parameters.
+- **Softmax with cross-entropy** usually lives outside the layer list, as the
+  loss: it takes logits and labels and returns `(loss, dlogits)`.
+
+A sketch of the shape of the code (the challenge spells out every detail):
+
+```python
+# plain Python sketch: the interface, not a full solution
+class Layer:
+    training = True
+    def forward(self, X): ...      # compute, and cache what backward needs
+    def backward(self, dY): ...    # return dX; ADD into the grads
+    def params(self): return []    # [(value, grad), ...]
+
+class Sequential:
+    def __init__(self, layers): self.layers = list(layers)
+    def forward(self, X):
+        for layer in self.layers:
+            X = layer.forward(X)
+        return X
+    def backward(self, dY):
+        for layer in reversed(self.layers):
+            dY = layer.backward(dY)
+        return dY
+```
+
+`Sequential` is just "do them in order, then undo them in reverse order". PyTorch's
+`nn.Sequential` is described in its docs the same way: each module's output is fed
+into the next, and the container returns the last output.
+
+### Why backward adds, and why that means zero_grad
+
+If one parameter is used in two places, its gradient is the **sum** of the two
+contributions (you saw this for the bias in the backprop quest). The simplest
+way to get that right everywhere is for `backward` to **add** into the stored
+gradients and never overwrite them. PyTorch's autograd does the same, adding into
+`.grad`.
+
+The price: gradients from the previous step are still there when the next step
+starts. So the training loop clears them:
+
+```text
+for each mini-batch:
+    logits = model.forward(X_batch)
+    loss, dlogits = softmax_cross_entropy(logits, y_batch)
+    model.zero_grad()        # clear what is left from the last step
+    model.backward(dlogits)  # adds fresh gradients
+    model.step(lr)           # value -= lr * grad, in place
+```
+
+Zeroing just before `backward` (as here) or just after `step` are both fine. The
+bug is forgetting it: each step then uses the sum of all past gradients.
+
+<Step prompt="a layer's dW is 0.4 after one backward call. You call forward and backward again on the same batch without zero_grad. What is dW now?">
+0.8. The second backward adds the same 0.4 again. This is exactly what gradient
+accumulation uses on purpose (several small batches, one step), and what a
+forgotten `zero_grad` does by accident.
+</Step>
+
+### Where the 1/n lives
+
+The loss is a **mean** over the batch, so `dlogits = (softmax - one_hot) / n`.
+That `1/n` must appear **once**. The dense layer then just **sums** over the
+batch: `dW = X^T dY`, `db = column sums of dY`. If the layer also divided by `n`,
+every gradient would be `n` times too small. The first challenge tests this.
+
+### Softmax and cross-entropy at the end
+
+For classification, the last dense layer produces one *logit* per class, and
+softmax with cross-entropy turns them into a loss. The backprop quest derived the
+gradient and the max trick; reuse them. One handy fact for debugging: if all logits
+are equal, every class has probability `1 / k`, so the loss is `log(k)`.
+
+```python
+# plain Python
+import math
+k = 10
+logits = [0.0] * k
+top = max(logits)
+p = [math.exp(z - top) for z in logits]
+p = [v / sum(p) for v in p]
+print(round(-math.log(p[3]), 6), round(math.log(k), 6))   # 2.302585 2.302585
+```
+
+CS231n gives the same number: a 10-class softmax classifier should start near
+2.302 when regularisation is off.
+
+### Initialisation, in one paragraph
+
+The backprop quest covered this: start weights **small and random** (never all
+equal, or every unit stays identical), scaled to the layer size: Xavier/Glorot
+for tanh-like units, He for ReLU. Biases can start at 0. See the
+[backprop quest's section on vanishing and exploding gradients](/quests/backpropagation/)
+for the formulas and why.
+
+### Mini-batches and epochs
+
+Computing the gradient on the whole training set for every step is slow. Using
+one example is noisy. **Mini-batch** gradient descent sits between: each step
+uses `B` examples.
+
+- An **epoch** is one pass over the whole training set.
+- With `N` examples and batch size `B`, an epoch has `ceil(N / B)` steps. The last
+  batch is smaller unless `N` is a multiple of `B`.
+
+```python
+# plain Python
+n, batch_size = 1000, 32
+sizes = [len(range(n)[s:s + batch_size]) for s in range(0, n, batch_size)]
+print(len(sizes), sizes[-1])   # 32 8
+```
+
+PyTorch's `DataLoader` behaves the same way by default: its docs say that with
+`drop_last=False` (the default) the last batch will be smaller, and with
+`drop_last=True` the incomplete batch is dropped.
+
+**Shuffle every epoch.** If the data is sorted (all cats, then all dogs), batches
+in order would push the model one way, then the other. Shuffling breaks that up.
+Reshuffle **every** epoch, so the batches differ from one epoch to the next;
+`DataLoader(shuffle=True)` is documented as reshuffling the data at every epoch.
+A shuffle is random, so for tests and debugging you want it **reproducible**. The
+second challenge pins one exact algorithm: a simple linear congruential generator
+(LCG) feeding a Fisher-Yates shuffle, seeded with `seed + epoch`.
+
+**Why batch size matters.**
+
+- *Noise.* A small batch gives a noisier estimate of the full gradient. CS231n
+  notes that smaller batches make the loss curve noisier. Some noise can help
+  exploration; too much makes training jumpy.
+- *Steps per epoch.* Halving `B` doubles the number of updates per epoch.
+- *Memory and speed.* Bigger batches use more memory for activations and are more
+  efficient per example on parallel hardware.
+- *Learning rate.* Because the loss is a mean, the gradient's size does not grow
+  with `B`, but the best learning rate often still changes with the batch size.
+  Tune them together.
+
+### Overfitting: reading the curves
+
+Keep some data aside as a **validation set** and never train on it. After each
+epoch, compute the validation loss (or accuracy).
+
+| Training loss | Validation loss | Diagnosis |
+|---|---|---|
+| falling | falling with it | still learning; keep going |
+| falling | flat, then **rising** | **overfitting**: memorising the training set |
+| high | about as high | **underfitting**: model too small, or a bug |
+
+CS231n puts it the same way: a big gap between training and validation accuracy
+means overfitting, so add regularisation or data; curves that track each other
+closely suggest the model is too small. The
+[data leakage quest](/quests/data-leakage-and-splits/) explains how to make sure
+the validation set really is unseen.
+
+### Regulariser 1: L2 weight decay
+
+Add a penalty for large weights: loss + `(lambda / 2) * sum(w ** 2)`. Its gradient
+is `lambda * w`, so the update becomes
+
+$$
+w \leftarrow w - \eta\,(g + \lambda w) = (1 - \eta\lambda)\,w - \eta g
+$$
+
+Every step first shrinks each weight a little: that is why it is called *weight
+decay*. D2L and CS231n both leave the **biases** out: a bias only shifts a unit's
+output and does not control how strongly an input is used. (CS231n adds that
+decaying them rarely hurts much in practice; our challenge does not decay them.)
+
+```python
+# plain Python
+w, g, lr, wd = 2.0, 0.5, 0.1, 0.1
+print(round(w - lr * (g + wd * w), 6), round((1 - lr * wd) * w - lr * g, 6))   # 1.93 1.93
+```
+
+The two forms are the same for plain SGD. D2L notes that for adaptive optimisers
+such as Adam they are **not** the same, which is why AdamW exists; the next
+quest, *Optimizers: momentum, Adam, AdamW*, picks this up.
+
+### Regulariser 2: dropout
+
+**Dropout** randomly switches off units during training. Srivastava, Hinton and
+colleagues (JMLR 2014) describe it as training a huge family of "thinned"
+networks that share weights, then using one full network at test time to
+approximate their average; they report less overfitting across vision, speech,
+text and biology tasks. The earlier arXiv note by Hinton and colleagues (2012)
+framed it as stopping units from *co-adapting*, relying on particular other units.
+
+The version used today is **inverted dropout**. With drop probability `p`:
+
+- **training mode:** each activation is zeroed with probability `p`; the ones that
+  survive are divided by `1 - p`, so the expected value is unchanged;
+- **evaluation mode:** do nothing. The layer is the identity.
+
+```python
+# plain Python
+p = 0.5
+x = [4.0, 1.0, -2.0, 3.0]
+draws = [0.7, 0.2, 0.9, 0.5]     # pretend random numbers in [0, 1)
+out = [v / (1 - p) if r >= p else 0.0 for v, r in zip(x, draws)]
+print(out)                       # [8.0, 0.0, -4.0, 6.0]
+```
+
+The backward pass multiplies `dY` by the same factors (`2.0` or `0.0` here), so it
+must remember them. Two naming traps:
+
+- In PyTorch, `nn.Dropout(p=0.5)` uses `p` as the probability of **zeroing**, and
+  scales the survivors by `1 / (1 - p)` during training. CS231n's notes use `p` as
+  the probability of **keeping** a unit. Always check which one a text means.
+- D2L's example puts dropout after the hidden ReLUs (0.2 after the first hidden
+  layer, 0.5 after the second). PyTorch's default `p` is 0.5. These are starting
+  points to tune on validation data, not laws.
+
+### Regulariser 3: early stopping
+
+Watch the validation loss each epoch and keep the parameters from the **best**
+epoch. Stop when it has not improved for `patience` epochs in a row. D2L describes
+early stopping this way and shows a label-noise experiment where the network first
+fits the clean examples and only later memorises the wrong labels; stopping near
+the validation peak kept test accuracy a few points higher than training for all
+200 epochs. D2L also notes an exception: with weight decay on some small
+algorithmic tasks ("grokking"), validation accuracy can rise long after training
+accuracy has saturated. So patience is a judgement call.
+
+Our rule, used in the second challenge: an epoch counts as an improvement only if
+it is **strictly** better than the best so far (a tie keeps the earlier epoch,
+which is cheaper and was found first), and you stop as soon as the number of
+epochs since the last improvement is **greater** than `patience`.
+
+```python
+# plain Python
+losses = [0.9, 0.7, 0.72, 0.71, 0.69, 0.75]
+best, waited = 0, 0
+for e in range(1, len(losses)):
+    if losses[e] < losses[best]:
+        best, waited = e, 0
+    else:
+        waited += 1
+        if waited > 1:               # patience = 1
+            break
+print(best)                          # 1
+```
+
+With `patience = 1` the run stops at epoch 3, and the better epoch 4 is never
+seen. A larger patience would have found it. That is the trade-off.
+
+### Debugging before you scale
+
+Karpathy's blog post *A Recipe for Training Neural Networks* argues that training
+fails silently, so you should build up in small, verified steps. Its checklist
+overlaps with CS231n's sanity checks. Three habits to adopt now:
+
+1. **Check the loss at initialisation.** With small random weights the logits are
+   close to equal, so a `k`-class softmax loss should start near `log(k)`
+   (`2.30` for 10 classes, `0.69` for 2). Much higher means a bug or a bad
+   initial scale.
+2. **Overfit a tiny batch.** CS231n suggests about 20 examples with regularisation
+   off: you should reach a loss near zero. If you cannot, there is a bug in the
+   model, the gradients or the data plumbing. Karpathy's recipe has the same step
+   ("overfit one batch").
+3. **Gradient check.** Compare your analytic gradients with central differences on
+   a tiny network, in double precision, with dropout off. The
+   [backprop quest](/quests/backpropagation/) has the details and the thresholds.
+
+Also from the recipe: fix the random seed, start with a simple model and a dumb
+baseline, and add one complication at a time.
+
+### Where minitorch fits
+
+This repository's `packages/minitorch` is a tiny pure-Python library with a
+PyTorch-flavoured API that runs in the browser. Its `nn` module has `Module`,
+`Linear`, `ReLU`, `Tanh` and `Sequential`, plus `cross_entropy`, and `optim.SGD`
+has `zero_grad()` and `step()`. Where it differs from what you build here: it
+uses **autograd** (every tensor operation records its own backward rule) instead of
+hand-written layer `backward` methods, and it has no dropout or train/eval mode.
+Your layer library is the hand-made version of the same design; once it works,
+reading minitorch's `nn.py` should feel familiar.
+
+---
+
+## L3. Build it
+
+Two challenges, both plain Python with matrices as lists of rows.
+
+1. **`layer-api`**. Write `Dense`, `ReLU`, `Dropout` and `Sequential` with the
+   interface above, plus `softmax_cross_entropy`. The tests check exact values on a
+   fixed 2-layer network, compare with central differences, check that `backward`
+   **adds** into the grads (so two calls without `zero_grad` double them), that
+   `zero_grad` and `step` work **in place**, that bad shapes raise `ValueError`,
+   that dropout is inactive in eval mode, and that nothing changes your inputs.
+2. **`minibatch-training`**. Write a reproducible `batch_indices` shuffle,
+   `train` (mini-batch SGD on a 2-layer ReLU network with L2 weight decay on the
+   weights only), `accuracy` and `early_stopping`. The tests check the exact first
+   epoch order, exact parameters after one epoch with and without weight decay,
+   that the loss falls and a tiny 2D dataset is learned, that decay keeps weights
+   smaller, and the early-stopping edge cases (ties, patience 0, an empty list).
+
+<Callout type="tip" title="Copy your own code">
+The second challenge needs a forward and backward pass for the 2-layer network.
+Reuse the rules from your `layer-api` solution or the backprop quest. Compute all
+gradients of a batch from the current parameters, then update.
+</Callout>
+
+---
+
+## L4. Production reality
+
+In practice you will use PyTorch (Realm 5 opens with a *PyTorch basics* quest,
+still being written), not your own library. The design maps almost one to one.
+
+### Your library versus torch.nn
+
+| Yours | PyTorch |
+|---|---|
+| `Dense(W, b)` | `nn.Linear(in_features, out_features)` |
+| layer with `forward` and `params()` | subclass of `nn.Module` with `forward`; `parameters()` |
+| `Sequential(layers)` | `nn.Sequential(*modules)` |
+| hand-written `backward` | autograd: `loss.backward()` |
+| `zero_grad()` | `optimizer.zero_grad()` or `model.zero_grad()` |
+| `step(lr)` | `torch.optim.SGD(model.parameters(), lr=...).step()` |
+| `train()` / `eval()` | `model.train()` / `model.eval()` |
+| `Dropout(p, rng)` | `nn.Dropout(p)` |
+| `batch_indices` + loop | `DataLoader(dataset, batch_size=..., shuffle=True)` |
+
+A few details from the PyTorch docs (version 2.16, read for this lesson):
+
+- `nn.Linear(in_features, out_features)` computes `x A^T + b` and stores its
+  weight as `out_features x in_features`, the transpose of our `W` (which is
+  `d x m`). Same maths, different layout.
+- `nn.CrossEntropyLoss` expects unnormalised logits and its default reduction is
+  the mean, like our `softmax_cross_entropy`.
+- `Module.parameters()` returns an iterator over the parameters, including those of
+  submodules, and is typically passed to an optimiser.
+- `Module.zero_grad(set_to_none=True)`: by default gradients are set to `None`
+  rather than to zero tensors, so `.grad` reads `None` until the next backward.
+- `Module.eval()` is documented as equivalent to `train(False)`, and it only
+  affects certain modules, such as `Dropout` and `BatchNorm`.
+- `torch.optim.SGD` has a `weight_decay` argument (default 0). Its algorithm adds
+  `weight_decay * param` to the gradient, exactly our rule. It applies to every
+  parameter you pass unless you split them into **parameter groups**; D2L notes
+  that this is how you exclude biases.
+
+```python
+# NOT RUNNABLE HERE: PyTorch is not loaded in this site's browser runner.
+import torch
+from torch import nn
+
+torch.manual_seed(0)
+model = nn.Sequential(nn.Linear(2, 16), nn.ReLU(), nn.Dropout(0.2), nn.Linear(16, 3))
+decay = [p for n, p in model.named_parameters() if n.endswith("weight")]
+no_decay = [p for n, p in model.named_parameters() if n.endswith("bias")]
+opt = torch.optim.SGD([
+    {"params": decay, "weight_decay": 1e-4},
+    {"params": no_decay, "weight_decay": 0.0},
+], lr=0.1)
+loss_fn = nn.CrossEntropyLoss()          # takes logits, mean over the batch
+
+for epoch in range(20):
+    model.train()                         # dropout on
+    for xb, yb in train_loader:           # a DataLoader with shuffle=True
+        opt.zero_grad()
+        loss = loss_fn(model(xb), yb)
+        loss.backward()
+        opt.step()
+    model.eval()                          # dropout off
+    with torch.no_grad():                 # and no autograd graph
+        val_loss = sum(loss_fn(model(xb), yb).item() for xb, yb in val_loader)
+```
+
+### model.eval() is not torch.no_grad()
+
+They do different jobs, and you usually want **both** during validation. The
+PyTorch autograd notes say that how `model.eval()` affects your model depends
+entirely on the modules in it (dropout stops dropping, batch norm uses its running
+statistics), and that it does **not** stop gradients from being recorded. That is
+the job of `torch.no_grad()` or `torch.inference_mode()`, which skip building the
+backward graph and save memory and time. A classic bug is validating in training
+mode: dropout keeps dropping, so the validation loss is noisy and too pessimistic.
+The opposite bug, forgetting `model.train()` after validation, silently turns
+dropout off for the rest of training.
+
+### Data loaders
+
+`DataLoader` turns a dataset into batches. Its documented defaults are
+`batch_size=1`, `shuffle=False` and `drop_last=False`; with `shuffle=True` it
+reshuffles every epoch. It can load in parallel worker processes
+(`num_workers`), which matters when reading and decoding data is slower than the
+model.
+
+### Reproducibility
+
+The PyTorch reproducibility notes say plainly that completely reproducible results
+are not guaranteed across releases, commits or platforms. Within one setup you can
+get close:
+
+- seed every generator you use: `torch.manual_seed`, Python's `random.seed` and
+  NumPy's generator;
+- for a `DataLoader`, pass a seeded `torch.Generator` as `generator=` and a
+  `worker_init_fn` that seeds each worker;
+- ask for deterministic algorithms with `torch.use_deterministic_algorithms(True)`,
+  which raises an error for operations without a deterministic version, and set
+  `torch.backends.cudnn.benchmark = False`; both can cost speed.
+
+Our challenge goes further on purpose: it states the exact generator, so the
+shuffle is the same on every machine and in the browser.
+
+### A training-run checklist
+
+1. Validation set fixed and truly unseen (see the leakage quest).
+2. Loss at initialisation near `log(k)`; one tiny batch can be overfit.
+3. `zero_grad` every step; `model.train()` for training, `model.eval()` plus
+   `no_grad` for validation.
+4. Shuffle each epoch; know whether the last small batch is kept.
+5. Log training and validation loss per epoch; keep the best checkpoint.
+6. Weight decay on weights, usually not on biases or normalisation parameters;
+   dropout tuned on validation data.
+7. Seeds recorded with the run, so you can repeat it.
+
+---
+
+## L5. Frontier
+
+A map, not a manual. These are research results read as abstracts or summaries;
+check the papers before relying on them.
+
+**MLPs at scale.** Bachmann, Anagnostidis and Hofmann (2023, *Scaling MLPs: A Tale
+of Inductive Bias*) trained plain MLPs, with no image-specific structure, at much
+larger scale than usual. Their abstract reports about 95% on CIFAR-10, 82% on
+CIFAR-100 and 58% on ImageNet ReaL, and argues that a lack of inductive bias can be
+made up for by scale. They also say all experiments ran on a single GPU. Read it as
+"plain MLPs scale further than folklore suggests", not "MLPs beat convnets".
+
+**All-MLP vision.** MLP-Mixer (Tolstikhin and colleagues, 2021) builds an image
+model from MLPs only: one kind of layer mixes features within each image patch,
+the other mixes information across patches. The abstract claims competitive
+results when trained on large datasets or with modern regularisation, and argues
+that convolutions and attention are sufficient but not necessary.
+
+**Kolmogorov-Arnold Networks (KANs).** Liu and colleagues (2024; ICLR 2025)
+propose moving the learnable non-linearity from the nodes to the edges: every
+weight becomes a small learnable univariate function (a spline), inspired by the
+Kolmogorov-Arnold representation theorem. Their abstract claims smaller KANs can
+match or beat larger MLPs on data fitting and PDE tasks and are easier to
+interpret. These are the authors' own claims; the abstract does not discuss
+training cost, and independent comparisons vary. TODO-VERIFY: how KANs compare
+with MLPs on wall-clock training cost in independent studies.
+
+**Open questions to carry forward.** Why do over-parameterised networks that can
+memorise random labels (D2L discusses this) still generalise on real data? When
+is depth worth more than width? D2L cites Telgarsky (2016) for an example where a
+deep, narrow network needs far fewer units than a single wide layer. The next
+quests on optimisers and on attention and transformers build directly on the
+library and loop you write here.
+
+---
+
+## Game
+
+No mini-game yet for this quest. For practice, take the early-stopping example
+above and find the smallest `patience` that reaches epoch 4. Then change one
+validation loss so that a tie decides the answer, and predict the result before
+you run it.

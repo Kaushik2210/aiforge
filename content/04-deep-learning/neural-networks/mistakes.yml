@@ -1,0 +1,43 @@
+- mistake: "Forgetting to call zero_grad between steps."
+  why: "backward adds into the gradients, so each step uses the sum of every earlier step's gradient. Steps grow and training becomes unstable."
+  detect: "Call forward and backward twice on the same batch and check that the gradient doubles; then make sure your loop clears it once per step."
+
+- mistake: "Overwriting gradients in backward instead of adding to them."
+  why: "A parameter used in several places then keeps only the last contribution, and deliberate gradient accumulation silently stops working."
+  detect: "Test that two backward calls without zero_grad give twice the gradient of one call."
+
+- mistake: "Averaging db or dW inside the dense layer when the loss is already a mean."
+  why: "The 1/n is applied twice, so the gradients are n times too small and the right learning rate depends on the batch size."
+  detect: "Gradient-check against a mean loss with a batch size above 1; the error will be exactly a factor of n."
+
+- mistake: "Caching a reference to the input instead of a copy."
+  why: "If the caller changes or reuses its list between forward and backward, the weight gradient is computed from the wrong numbers."
+  detect: "Change the input list after forward and check that backward still gives the same gradient."
+
+- mistake: "Shuffling once before training instead of every epoch, or not shuffling sorted data at all."
+  why: "Every epoch then sees the same batches in the same order, and sorted data pushes the model back and forth between classes."
+  detect: "Print the first batch of two different epochs; they should differ, and the shuffle should depend on the epoch number."
+
+- mistake: "Dropping or mishandling the last smaller batch by accident."
+  why: "An off-by-one in the batching loop silently skips examples every epoch or repeats some, so the model never sees part of the data."
+  detect: "Check that the batches of an epoch cover every index exactly once and that their sizes add up to N."
+
+- mistake: "Applying weight decay to the biases (or forgetting the learning rate in the decay)."
+  why: "Bias decay is not what the usual rule intends, and w * (1 - lambda) without the learning rate decays far more strongly than lr * lambda."
+  detect: "Compare one step with weight_decay > 0 against W - lr * (dW + lambda * W) for weights and b - lr * db for biases."
+
+- mistake: "Leaving dropout active during validation or prediction."
+  why: "Predictions become random and the validation loss noisy and too pessimistic, so model selection and early stopping make wrong choices."
+  detect: "Run the same validation batch twice: in eval mode the outputs must be identical."
+
+- mistake: "Forgetting to switch back to training mode after validation."
+  why: "Dropout and batch norm then behave as at evaluation for the rest of training, which silently removes their regularising effect."
+  detect: "Assert model.training is True at the start of each training step."
+
+- mistake: "Early stopping that keeps the latest of several equal epochs, or returns the last epoch instead of the best."
+  why: "You train longer than needed and may keep worse parameters than the ones you already had."
+  detect: "Test with tied validation losses and with a run that gets worse at the end; the earliest best epoch must be returned."
+
+- mistake: "Skipping the sanity checks: loss at initialisation and overfitting a tiny batch."
+  why: "Bugs in labels, loss or gradients often still let the loss go down a little, so you lose hours tuning a broken model."
+  detect: "Compare the first loss with log(number of classes), then train on about 20 examples with regularisation off and expect a loss near zero."
