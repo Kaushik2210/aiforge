@@ -42,7 +42,8 @@ test("the map page also shows the quest map as a text path, hidden from assistiv
   await expect(map).toContainText("[*02]");
   await expect(map).toContainText("[*01]"); // Programming has six built quests
   await expect(map).toContainText("[*03]");
-  await expect(map).toContainText("[ 04]");
+  await expect(map).toContainText("[*04]");
+  await expect(map).toContainText("[ 05]");
   for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 900 });
     await page.reload();
@@ -72,7 +73,8 @@ test("the skills page also shows the tree as layered text, hidden from assistive
   await expect(tree).toContainText("[*] pandas and data cleaning");
   await expect(tree).toContainText("[*] SQL and PostgreSQL");
   await expect(tree).toContainText("[*] Data leakage and splits");
-  await expect(tree).toContainText("[ ] Backpropagation");
+  await expect(tree).toContainText("[*] Backpropagation");
+  await expect(tree).toContainText("[ ] Neural networks from scratch");
   await expect(tree).toContainText("<= Python basics");
   for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 900 });
