@@ -949,3 +949,24 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 4 continues: Optimizers (momentum, Adam, AdamW).
+
+## Day 40: Realm 4 continues, Optimizers
+
+What shipped
+- Quest `optimizers` ("Optimizers: momentum, Adam, AdamW", Realm 4, third quest): L1 to L5 lesson, 19 quiz items (5 predict-output, 4 spot-bug), 32 cards, 10 interview questions, 11 mistakes, 22 sources, boss. Covers why plain SGD struggles, momentum and Nesterov (and how PyTorch's form differs from Sutskever et al.), AdaGrad and RMSProp, Adam with bias correction, L2 versus decoupled weight decay (AdamW), warmup, step and cosine schedules, clipping by global norm, optimizer state memory, the torch.optim API, and hedged notes on AMSGrad, Lion, Shampoo, Muon and Schedule-Free.
+- Challenges: `optimizer-steps` (SGD with momentum, Nesterov and L2, Adam and AdamW with PyTorch semantics; 22 mutants caught) and `lr-schedules` (step_lr, cosine_lr, warmup_then_cosine, clip_by_global_norm with the 1e-6 epsilon; 24 mutants caught).
+- Realm 4 counts 3 quests. Gradient descent, ML fundamentals, Backpropagation and Neural networks now link to the new quest.
+
+Sources: Kingma and Ba (arXiv 1412.6980), Loshchilov and Hutter (AdamW, arXiv 1711.05101; SGDR, 1608.03983), Goyal et al. (1706.02677), Sutskever et al. (2013), Duchi et al. (2011), Hinton's lecture 6 slides, Reddi et al. (AMSGrad), D2L optimization chapter, CS231n neural-networks-3, PyTorch 2.16 docs (SGD, Adam, AdamW, optim overview, StepLR, CosineAnnealingLR, LambdaLR, clip_grad_norm_), and the Lion, Schedule-Free, Shampoo and Muon abstracts.
+
+Review
+- I reviewed the quest (I did not write it). The solutions match the PyTorch pseudocode (momentum buffer starts at the gradient, Nesterov uses g + mu * b, Adam adds L2 to the gradient, AdamW decays the weight first). Five new wrong solutions of my own (SGD decay outside the buffer, AdamW decay without lr, no bias correction on v, cosine over total - 1, the clip epsilon on both sides) were all caught. Adam and AdamW defaults match the paper and the docs.
+- The shuffle script flagged two predict-output items only because the code prints one value per line while the options are written on one line; the values match.
+- Checks: verify green (42 challenges), build green, e2e 141 of 141.
+
+TODO-VERIFY / not done
+- Signatures of LinearLR, SequentialLR, GradScaler and autocast in the L4 sample; Muon's exact update (abstract only); which parameters to exempt from weight decay is hedged as common practice.
+- The Daily Quest and magnetic-button e2e tests are still flaky.
+
+Tomorrow
+- Realm 4 continues: Attention and transformers.
