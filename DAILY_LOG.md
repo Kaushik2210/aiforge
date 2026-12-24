@@ -970,3 +970,23 @@ TODO-VERIFY / not done
 
 Tomorrow
 - Realm 4 continues: Attention and transformers.
+
+## Day 41: Realm 4 is complete, Attention and transformers
+
+What shipped
+- Quest `attention-and-transformers` (Realm 4, fourth and last planned quest): L1 to L5 lesson, 21 quiz items (5 predict-output, 4 spot-bug), 34 cards, 10 interview questions, 12 mistakes, 16 sources, boss. Covers why attention replaced the RNN bottleneck, scaled dot-product attention and the reason for 1 / sqrt(d_k), queries, keys and values, causal and padding masks, multi-head, self and cross attention, sinusoidal, learned and rotary positions, the transformer block (residuals, LayerNorm post-norm versus pre-norm, feed-forward), encoder, decoder and encoder-decoder, quadratic cost, the KV cache, FlashAttention, the PyTorch attention APIs, and hedged notes on MQA, GQA, sparse and linear attention and Mamba.
+- Challenges: `scaled-dot-product-attention` (softmax_rows, attention with masks, causal_mask, padding_mask; 25 mutants caught) and `multi-head-and-positions` (split and merge heads, multi-head self-attention, sinusoidal positions, layer norm; 24 mutants caught).
+- Realm 4 counts 4 quests. Linear algebra, Backpropagation, Neural networks and Optimizers now link to the new quest. Two wide display equations were split so the page has no unfocusable scroll region.
+
+Sources: Vaswani et al. (arXiv 1706.03762, read in full), PyTorch 2.16 docs (scaled_dot_product_attention, MultiheadAttention, LayerNorm), D2L chapter 10 (parts), The Annotated Transformer, and the abstracts of Bahdanau et al., Ba et al., Xiong et al., RoFormer, FlashAttention, Shazeer (MQA), GQA, Longformer, Katharopoulos et al. and Mamba.
+
+Review
+- I reviewed the quest (I did not write it). The solutions follow the paper (1 / sqrt(d_k), -inf before the softmax, contiguous head blocks, interleaved sin and cos, population variance). Five new wrong solutions of my own (a padding mask that leaks the last column, a reordered cross-attention output, heads merged in reverse, 10000^(i/d) positions, eps outside the sqrt) were all caught. The 0.9 BLEU single-head figure, d_ff = 2048, and the FlashAttention, GQA and Mamba abstract numbers match their sources.
+- Checks: verify green (44 challenges), build green, e2e 143 of 143.
+
+TODO-VERIFY / not done
+- D2L masked-softmax details, BERT as the encoder-only example (paper not read), which models use RoPE or pre-LN, whether fused kernels keep the softmax in 32-bit, the illustrative KV-cache numbers, and frontier claims from abstracts only.
+- The Daily Quest and magnetic-button e2e tests are still flaky (both passed today).
+
+Tomorrow
+- Realm 4 is built. Next: Realm 5 (PyTorch basics) or fixing the flaky tests.
