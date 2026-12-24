@@ -1,0 +1,34 @@
+- { id: c-attention-one-line, front: "What does attention compute, in one sentence?", back: "For each query, a weighted average of the value vectors, with weights from a softmax over how well the query matches each key." }
+- { id: c-bottleneck, front: "What bottleneck did Bahdanau et al. (2014) attack?", back: "Encoder-decoder RNNs squeezed the whole source sentence into one fixed-length vector; attention lets the decoder soft-search the source at every output step." }
+- { id: c-sdpa-formula, front: "Scaled dot-product attention formula?", back: "softmax(Q K^T / sqrt(d_k)) V, with the softmax taken over each row (over the keys for one query)." }
+- { id: c-scores-shape, front: "Shapes in attention with n queries, m keys, width d_k and value width d_v?", back: "Q is n x d_k, K is m x d_k, V is m x d_v; the weights are n x m and the output is n x d_v." }
+- { id: c-why-sqrt, front: "Why divide by sqrt(d_k)?", back: "With unit-variance entries, q . k has variance d_k. Large scores saturate the softmax and shrink gradients; dividing by sqrt(d_k) restores variance about 1." }
+- { id: c-temperature, front: "What happens to attention weights if all scores are multiplied by 8?", back: "Same ranking, much sharper: softmax([16, 8, 0]) is about [0.9997, 0.0003, 0.0] versus [0.67, 0.24, 0.09] for [2, 1, 0]." }
+- { id: c-qkv-projections, front: "Where do Q, K and V come from in self-attention?", back: "Three learned linear projections of the same input: Q = X Wq, K = X Wk, V = X Wv." }
+- { id: c-self-vs-cross, front: "Self-attention vs cross-attention?", back: "Self: Q, K and V from the same sequence. Cross (encoder-decoder): Q from the decoder, K and V from the encoder output." }
+- { id: c-weights-sum, front: "What must every row of attention weights sum to?", back: "1, because it is a softmax over the keys. Masked entries are exactly 0." }
+- { id: c-mask-minus-inf, front: "How is a mask applied in attention?", back: "Set the forbidden scores to -inf BEFORE the softmax; exp(-inf) = 0, and the remaining weights renormalise to sum to 1." }
+- { id: c-mask-zero-wrong, front: "Why is setting a masked score to 0 wrong?", back: "A score of 0 still gets weight exp(0 - max) after the softmax; only -inf gives exactly zero weight." }
+- { id: c-causal-mask, front: "Causal mask rule?", back: "Query i may attend to key j only when j <= i: lower triangular, diagonal included." }
+- { id: c-padding-mask, front: "What does a padding mask do?", back: "Hides key positions that are padding, so no real token puts weight on filler tokens." }
+- { id: c-fully-masked, front: "What goes wrong when a whole row is masked?", back: "The softmax computes 0 / 0 (NaN with -inf). Libraries either raise, use a large finite negative fill, or zero the row; know which yours does." }
+- { id: c-multi-head, front: "Multi-head attention in one line?", back: "Project to h heads of width d_model / h, attend in each with its own scale 1/sqrt(d_head), concatenate, multiply by Wo." }
+- { id: c-paper-sizes, front: "Sizes of the base transformer in Vaswani et al.?", back: "6 layers each side, d_model 512, 8 heads of width 64 and feed-forward inner width 2048." }
+- { id: c-head-layout, front: "How are heads usually laid out in one big projection?", back: "Contiguous column blocks: head k takes columns k*d_head to (k+1)*d_head - 1 of X Wq (and the same for K and V)." }
+- { id: c-permutation, front: "Why does a transformer need position information?", back: "Unmasked self-attention is permutation-equivariant: shuffling the tokens just shuffles the outputs, so order would be invisible." }
+- { id: c-sinusoidal, front: "Sinusoidal positional encoding formula?", back: "PE(pos, 2i) = sin(pos / 10000^(2i/d)), PE(pos, 2i+1) = cos(pos / 10000^(2i/d)); added to the embeddings." }
+- { id: c-pe-pos-zero, front: "Sinusoidal encoding of position 0?", back: "[0, 1, 0, 1, ...]: sin(0) = 0 in even columns, cos(0) = 1 in odd ones." }
+- { id: c-learned-pe, front: "Learned vs sinusoidal positions in the original paper?", back: "Nearly identical results (Table 3, row E); they kept sinusoids hoping they would extrapolate to longer sequences." }
+- { id: c-rope, front: "What is RoPE?", back: "Rotary position embedding (Su et al.): rotate queries and keys by position-dependent angles, so the score depends on relative position." }
+- { id: c-ffn, front: "Position-wise feed-forward network in the paper?", back: "FFN(x) = max(0, x W1 + b1) W2 + b2, applied to each position separately, inner width 2048 for d_model 512." }
+- { id: c-layer-norm, front: "Layer norm for one row?", back: "(x - mean) / sqrt(var + eps) * gamma + beta, using the population variance; PyTorch's default eps is 1e-5." }
+- { id: c-layer-vs-batch, front: "Layer norm vs batch norm?", back: "Layer norm uses the statistics of one example's features, so it does the same thing in training and testing and does not depend on batch size (Ba et al.)." }
+- { id: c-post-vs-pre-ln, front: "Post-LN vs pre-LN?", back: "Post-LN (original): LayerNorm(x + Sublayer(x)). Pre-LN: x + Sublayer(LayerNorm(x)); Xiong et al. show it has well-behaved gradients at initialisation and can skip warmup." }
+- { id: c-architectures, front: "Encoder-only, decoder-only, encoder-decoder?", back: "Encoder-only: unmasked self-attention, per-token vectors. Decoder-only: causal self-attention, next-token prediction. Encoder-decoder: both plus cross-attention." }
+- { id: c-complexity, front: "Cost of self-attention per layer?", back: "O(n^2 d) work and O(1) sequential steps (recurrent: O(n d^2) work and O(n) steps). Stored scores need O(n^2) memory per head." }
+- { id: c-kv-cache, front: "What is a KV cache?", back: "During generation, each layer stores past keys and values so a new token only computes its own and attends over the cache; size 2 x layers x kv_heads x d_head x tokens." }
+- { id: c-flash, front: "What does FlashAttention change?", back: "Not the result: it is exact. It tiles the computation in on-chip SRAM so the n x n matrix is never written to GPU HBM, cutting memory traffic (Dao et al., 2022)." }
+- { id: c-mqa-gqa, front: "MQA and GQA?", back: "Multi-query: one shared key-value head for all query heads. Grouped-query: a few key-value heads, each shared by a group. Both shrink the KV cache." }
+- { id: c-sdpa-mask, front: "Boolean mask convention in F.scaled_dot_product_attention vs nn.MultiheadAttention?", back: "SDPA: True = takes part in attention. MultiheadAttention's key_padding_mask and attn_mask: True = ignored. They are inverses." }
+- { id: c-batch-first, front: "Default input layout of nn.MultiheadAttention?", back: "batch_first=False: (seq, batch, feature). Pass batch_first=True for (batch, seq, feature)." }
+- { id: c-alternatives, front: "Name three alternatives to full quadratic attention.", back: "Sliding-window or sparse attention (for example Longformer), linear attention with kernel feature maps, and state-space models such as Mamba." }

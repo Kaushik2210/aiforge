@@ -1,0 +1,39 @@
+- question: "Walk me through scaled dot-product attention."
+  modelAnswer: "Given queries Q, keys K and values V, I compute the scores Q K^T, so entry (i, j) is the dot product of query i with key j. I divide by sqrt(d_k), apply a softmax to each row so every query gets weights over the keys that sum to 1, and multiply by V, so each output row is a weighted average of the value rows. With n queries and m keys the weights are n by m and the output has one row per query with the value width."
+  followUps: ["Why the square root of d_k and not d_k?", "What are the shapes for cross-attention?"]
+
+- question: "Why do we divide the attention scores by sqrt(d_k)?"
+  modelAnswer: "If the query and key entries have mean 0 and variance 1, their dot product has variance d_k, so the scores get larger as heads get wider. Large scores push the softmax towards one-hot outputs, where its gradients are very small and learning slows. Dividing by sqrt(d_k) brings the variance back to about 1. That is the argument in the footnote of Vaswani et al.; D2L also describes the factor as an inverse temperature."
+  followUps: ["In multi-head attention, which d do you use?", "What happens if you forget the scale?"]
+
+- question: "How do causal and padding masks work, and why use -inf?"
+  modelAnswer: "A mask says which query-key pairs are allowed. A causal mask allows key j for query i only when j <= i, so a decoder cannot see future tokens during training. A padding mask hides key positions that are filler in a batch. I set the forbidden scores to -inf before the softmax: exp(-inf) is exactly 0 and the softmax renormalises the remaining weights. Zeroing weights after the softmax breaks the sum-to-one property, and a score of 0 is not a mask at all. I also make sure no row is fully masked, which would give 0 / 0."
+  followUps: ["What does PyTorch's SDPA expect for a boolean mask?", "How do you combine a causal and a padding mask?"]
+
+- question: "What does multi-head attention buy you over a single head?"
+  modelAnswer: "A single attention computes one weighted average per position, which blends everything into one mixture. With h heads, each head has its own projections into a smaller space of width d_model / h and can attend to different positions for different reasons; the heads are concatenated and mixed by an output projection. Because each head is narrower, the total cost is similar to one full-width head. In the paper's ablation one head was 0.9 BLEU worse than the best setting, and too many heads also hurt."
+  followUps: ["How are heads laid out in memory?", "What are MQA and GQA?"]
+
+- question: "Why does a transformer need positional encodings, and what are the options?"
+  modelAnswer: "Without a mask, self-attention treats its input as a set: shuffling the tokens just shuffles the outputs, so word order is invisible. The original paper adds fixed sinusoidal encodings, sin and cos of pos / 10000^(2i/d), to the embeddings. Learned position embeddings work about as well in their ablation but have no entry beyond the trained length. Rotary embeddings (RoPE) instead rotate queries and keys by position-dependent angles so the score depends on relative position; many recent language models use some form of it, but I would check the specific model."
+  followUps: ["What is the encoding of position 0?", "Why might sinusoids extrapolate better than a learned table?"]
+
+- question: "Describe one transformer block, and explain pre-LN versus post-LN."
+  modelAnswer: "A block has a multi-head self-attention sub-layer and a position-wise feed-forward network, each wrapped in a residual connection with layer normalisation. The original paper uses post-LN, LayerNorm(x + Sublayer(x)). Pre-LN puts the norm inside the branch, x + Sublayer(LayerNorm(x)). Xiong et al. show that at initialisation post-LN has large expected gradients near the output, which is why it needs a learning-rate warmup, while pre-LN has well-behaved gradients and they trained it without warmup."
+  followUps: ["Why layer norm rather than batch norm here?", "Where does dropout go in the original paper?"]
+
+- question: "What is the computational and memory cost of self-attention, and what can you do about long sequences?"
+  modelAnswer: "Per layer it is O(n^2 d) work for sequence length n and width d, because every query is compared with every key, and the n by n score matrix needs O(n^2) memory per head if stored. Options: FlashAttention keeps the exact result but tiles the computation so the matrix never reaches GPU main memory; sliding-window or sparse attention restricts each query to a neighbourhood; linear attention replaces the softmax with a kernel to get linear cost; and state-space models such as Mamba drop attention altogether. The approximate ones trade some quality or flexibility."
+  followUps: ["Is FlashAttention an approximation?", "When is attention cheaper than a recurrent layer?"]
+
+- question: "What is a KV cache and how big is it?"
+  modelAnswer: "During autoregressive generation the keys and values of past tokens do not change, so each layer stores them and a new token only computes its own query, key and value and attends over the cache. That makes each new token O(n d) attention work per layer instead of recomputing the prefix. Its size is 2 x layers x KV heads x head width x tokens x bytes per number, per sequence. For an illustrative 32-layer model with 32 heads of width 128 at 4096 tokens in 16-bit floats that is 2 GiB, which is why multi-query and grouped-query attention, which share key-value heads, matter."
+  followUps: ["How does GQA change the formula?", "Why is decoding often memory-bandwidth bound?"]
+
+- question: "Encoder-only, decoder-only and encoder-decoder transformers: when would you use each?"
+  modelAnswer: "Encoder-only models use unmasked self-attention and give a contextual vector per token, which suits classification, tagging and embeddings. Decoder-only models use causal self-attention and are trained to predict the next token, which suits open-ended generation and is the shape of most current language models. Encoder-decoder models, like the original transformer, encode a source with full attention and decode a target with masked self-attention plus cross-attention, which suits translation and summarisation where input and output are distinct sequences."
+  followUps: ["Which attention masks does each use?", "Can a decoder-only model do translation?"]
+
+- question: "You are using PyTorch attention and the model trains but performs strangely. What attention-specific bugs would you check?"
+  modelAnswer: "First the layout: nn.MultiheadAttention defaults to batch_first=False, so batch-first tensors are read with the axes swapped and it still runs. Second the mask convention: in F.scaled_dot_product_attention a boolean True means attend, while in MultiheadAttention's key_padding_mask True means ignore, so one inverted mask can make the model attend only to padding. Third the causal mask: on three tokens I would check that changing a later token does not change earlier outputs. Then the scale if attention is hand-written, dropout_p in evaluation, and mixed-precision overflow in the softmax."
+  followUps: ["How would you unit-test a causal mask?", "Why can float16 make masking constants dangerous?"]

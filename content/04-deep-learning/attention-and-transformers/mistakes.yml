@@ -1,0 +1,47 @@
+- mistake: "Forgetting the 1/sqrt(d_k) scale, or scaling by d_k instead of its square root."
+  why: "Unscaled scores have variance about d_k for unit-variance inputs, so wide heads give a nearly one-hot softmax with tiny gradients. Dividing by d_k overshoots and makes the attention far too flat."
+  detect: "Print the standard deviation of the scores for random inputs: after scaling it should be near 1 whatever the head width."
+
+- mistake: "Scaling by sqrt(d_model) inside multi-head attention."
+  why: "Each head compares vectors of width d_head = d_model / h, so the variance argument uses d_head. With 8 heads, sqrt(d_model) makes the scores about 2.8 times too small."
+  detect: "Check that the number under the square root equals the last dimension of the per-head query tensor."
+
+- mistake: "Applying the mask after the softmax, or with 0 instead of -inf."
+  why: "Zeroing weights after the softmax leaves rows that sum to less than 1; a score of 0 still gets weight. Only -inf (or a very negative finite number) before the softmax gives exactly zero weight and renormalises the rest."
+  detect: "Assert that each row of weights sums to 1 and that masked entries are exactly 0 on a tiny example."
+
+- mistake: "Building the causal mask transposed or off by one."
+  why: "The rule is key j allowed for query i when j <= i. The transpose lets tokens see only the future; excluding the diagonal leaves the first token with nothing to attend to (a fully masked row, NaN or an error)."
+  detect: "Change a later token and check that earlier outputs do not move; print the 3 x 3 mask as 0s and 1s."
+
+- mistake: "Mixing up mask conventions between PyTorch functions."
+  why: "In F.scaled_dot_product_attention a boolean True means the element takes part in attention; in nn.MultiheadAttention's key_padding_mask and attn_mask True means ignore. Passing one to the other silently attends to padding only."
+  detect: "Read the docs of the exact function you call and test with one padded position whose value is huge: the outputs of real tokens must not change."
+
+- mistake: "Leaving nn.MultiheadAttention at batch_first=False with (batch, seq, feature) tensors."
+  why: "The module then reads the batch axis as the sequence, so it attends across unrelated examples. Shapes still fit, so nothing crashes."
+  detect: "Pass batch_first=True explicitly, or check that output[:, 0] does not change when you edit another example in the batch."
+
+- mistake: "Softmax over the wrong axis of the score matrix."
+  why: "Each query needs a distribution over keys, so the softmax runs along the key axis (each row of Q K^T). Normalising over queries gives weights that do not sum to 1 per query."
+  detect: "Sum the weights along the last axis: you should get a tensor of ones with one entry per query."
+
+- mistake: "Splitting heads with a different layout from the one used to merge them, or forgetting the output projection Wo."
+  why: "Heads must be contiguous blocks (or whatever layout the weights were trained with) on both sides. Without Wo the heads are never mixed, and pretrained weights will not match."
+  detect: "Check that merge_heads(split_heads(X)) returns X exactly, and count the parameters: four d_model x d_model matrices per layer."
+
+- mistake: "Swapping sin and cos, or using the column index instead of 2i in the sinusoidal frequency."
+  why: "The formula pairs sin and cos of the SAME angle pos / 10000^(2i/d). Using the column index changes the cosine columns' frequency, and swapping them breaks the [0, 1, 0, 1, ...] pattern at position 0 that pretrained code expects."
+  detect: "Print position 0 (must be [0, 1, 0, 1, ...]) and check that sin^2 + cos^2 = 1 for every column pair."
+
+- mistake: "Writing layer norm with the sample variance (n - 1), eps outside the square root, or over the wrong axis."
+  why: "torch.nn.LayerNorm uses the biased (population) variance and adds eps inside the square root, normalising over the last dimensions of each example. Any of these changes gives different numbers from a pretrained model and, over the batch axis, makes it behave like batch norm."
+  detect: "Compare your output with torch.nn.LayerNorm (or a reference) on a 2 x 4 example; each row should have mean 0 and variance close to 1."
+
+- mistake: "Using post-LN with a large learning rate and no warmup."
+  why: "Xiong et al. show that post-LN transformers have large expected gradients near the output at initialisation, so a large early learning rate can make training unstable."
+  detect: "Watch the loss and gradient norms in the first few hundred steps; switch to pre-LN or add a warmup if they spike."
+
+- mistake: "Underestimating attention memory for long contexts."
+  why: "The score matrix grows with n^2 per head and the KV cache grows with layers x KV heads x head width x tokens x batch. Doubling the context doubles the cache and quadruples a stored score matrix."
+  detect: "Compute the KV cache size and the n x n size on paper before choosing batch size and context length."

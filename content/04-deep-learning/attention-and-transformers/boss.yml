@@ -1,0 +1,27 @@
+id: attention-and-transformers-boss
+passMark: 0.8
+timeLimitSeconds: 1800
+quizItems:
+  - why-scale-sqrt-dk
+  - qkv-roles
+  - mask-before-softmax
+  - multi-head-why
+  - why-positions
+  - post-ln-vs-pre-ln
+  - attention-complexity
+  - kv-cache
+  - predict-masked-softmax
+  - predict-causal-mask
+  - predict-scaled-score
+  - predict-split-heads
+  - spot-bug-mask-after-softmax
+  - spot-bug-head-scale
+  - spot-bug-mask-convention
+challenges:
+  - scaled-dot-product-attention
+  - multi-head-and-positions
+interleaveFrom:
+  - linear-algebra
+  - neural-networks
+  - backpropagation
+  - optimizers

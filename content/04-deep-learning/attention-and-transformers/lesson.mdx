@@ -1,0 +1,663 @@
+---
+id: attention-and-transformers
+title: "Attention and transformers"
+realm: 4
+zone: Deep learning foundations
+prerequisites: [neural-networks, linear-algebra]
+estimatedMinutes: 200
+verifiedOn: 2026-12-24
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "Attention lets every position build its output as a weighted average of value vectors, with weights that depend on how well its query matches each key. Bahdanau et al. (2014) introduced it so a translation model would not have to squeeze a whole sentence into one fixed-length vector."
+  - "Scaled dot-product attention is softmax(Q K^T / sqrt(d_k)) V. Each row of the weights is a softmax over keys and sums to 1. The 1/sqrt(d_k) keeps the scores' variance near 1 when query and key entries have unit variance, so the softmax does not saturate (Vaswani et al., 2017)."
+  - "Q, K and V are learned linear projections of the inputs (X Wq, X Wk, X Wv). In self-attention all three come from the same sequence; in cross-attention the queries come from one sequence and the keys and values from another."
+  - "Masks set forbidden scores to -inf BEFORE the softmax, so those weights are exactly 0 and the rest still sum to 1. A causal mask allows key j for query i only when j <= i; a padding mask hides key positions that are padding."
+  - "Multi-head attention splits the model width into h heads of size d_model / h, runs attention in each with its own projections and the scale 1/sqrt(d_head), concatenates the heads and applies an output projection Wo."
+  - "Attention ignores order, so transformers add position information: fixed sinusoids in the original paper, learned position embeddings, or rotary embeddings (RoPE), which rotate queries and keys by an angle that depends on position."
+  - "A transformer block is attention plus a position-wise MLP, each wrapped in a residual connection with layer normalisation. The original paper normalised after the residual add (post-LN); Xiong et al. (2020) analyse putting it inside the branch (pre-LN), which trains more stably."
+coreComplexity:
+  - "For sequence length n and width d, self-attention costs O(n^2 d) time per layer (Vaswani et al., Table 1), plus O(n d^2) for the Q, K, V and output projections. A recurrent layer costs O(n d^2) but needs O(n) sequential steps; attention needs O(1)."
+  - "The n x n score matrix needs O(n^2) memory per head if it is stored: 8192 tokens is 67 million scores, about 128 MiB in 16-bit floats, for one head of one layer."
+  - "FlashAttention computes exactly the same result but in tiles that stay in fast on-chip memory, so it never writes the full n x n matrix to GPU main memory. The arithmetic is still O(n^2 d); the memory traffic and the extra memory drop."
+  - "A KV cache stores each layer's keys and values for the tokens generated so far, 2 x layers x kv_heads x d_head x tokens numbers, so each new token costs O(n d) attention work instead of recomputing everything. Multi-query and grouped-query attention shrink the cache by sharing key and value heads."
+  - "A multi-head layer has about 4 d_model^2 projection weights (Wq, Wk, Wv, Wo) whatever the number of heads; the paper's 4x-wide MLP adds about 8 d_model^2 more."
+explainItBack:
+  prompt: "In 5 to 7 sentences, explain to a classmate how one self-attention layer turns a sequence of vectors into a new sequence. Use the words query, key, value, softmax, sqrt(d_k), mask, head and position."
+  rubric:
+    - "Explains that queries, keys and values are learned linear projections of the inputs, that each query is compared with every key by a dot product, and that a softmax turns one query's scores into weights that sum to 1."
+    - "Says that the output for a position is the weighted sum of the value vectors, and that the scores are divided by sqrt(d_k) so they do not grow with the width and saturate the softmax."
+    - "Describes masking as setting forbidden scores to -inf before the softmax (causal for generation, padding for batches), and multi-head attention as several smaller attentions in parallel whose outputs are concatenated and projected."
+    - "Notes that attention alone ignores order, so position information (sinusoidal, learned or rotary) must be added."
+miniGame: none-yet
+bossId: attention-and-transformers-boss
+---
+
+# Attention and transformers
+
+> **Realm 4, Deep Learning.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "Until now each of your layers looked at one example at a
+> time," Mira says. "Tonight every word in the sentence gets a lantern, and each
+> one may look at all the others before it decides what it means."
+
+This is the last quest of Realm 4. It leans on three earlier ones and does
+**not** repeat them. In [Linear algebra](/quests/linear-algebra/) you met dot
+products as a similarity measure and matrix products as "many dot products at
+once"; attention is built from exactly those. In
+[Neural networks from scratch](/quests/neural-networks/) you built dense layers,
+softmax and a training loop; a transformer is made of those parts plus one new
+layer. [Backpropagation](/quests/backpropagation/) explained why softmax is
+computed with the maximum subtracted and why deep stacks need care with
+gradients, and [Optimizers](/quests/optimizers/) covered the AdamW-with-warmup
+recipe transformers are usually trained with.
+
+<Callout type="note" title="Honest about the browser">
+The code editor on this site runs Python in your browser (Pyodide). It has no
+NumPy and no PyTorch, and it cannot run a real transformer or a real language
+model. The challenges here build attention on tiny lists of floats, which is
+slow but exact. PyTorch samples are read-only and marked *NOT RUNNABLE HERE*;
+their outputs are not shown because they were not run for this lesson. The plain
+Python snippets were run (Python 3.13), and their printed output is shown in
+comments.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**The bottleneck.** Before 2014 a neural translation model typically read the
+whole source sentence with a recurrent network (an RNN) and squeezed it into one
+fixed-length vector, then a second RNN wrote the translation from that vector
+alone. Bahdanau, Cho and Bengio conjectured that this single fixed-length vector
+was the bottleneck. Their fix: at every output word, let
+the decoder *search* the source sentence and take a weighted mix of the encoder's
+states, with weights it learns to compute. The weights came out looking like a
+soft word alignment. This is usually cited as the origin of attention in neural
+translation; similar ideas existed in other forms, so treat "first" loosely.
+
+**A soft dictionary lookup.** A Python `dict` takes a key and returns exactly
+one value. Attention is a blurred version: you bring a **query**, compare it with
+every stored **key**, and get back a **weighted average of all the values**, with
+more weight on the keys that match best. Nothing is ever exactly "not found";
+everything gets some weight, and the weights always add up to 1.
+
+**Self-attention.** Now let every word in a sentence be a query *and* a key *and*
+a value at the same time. The word "it" in "the cat sat because it was tired" can
+put a lot of weight on "cat" and pull some of that word's information into its
+own new vector. Every position does this at once, in parallel, which is the big
+practical win over an RNN that must walk the sentence one step at a time.
+
+**Transformers.** Vaswani et al. (2017) showed that you can drop the recurrence
+entirely: stack layers of self-attention and small per-position MLPs, add
+residual connections and normalisation, and add some signal for word order. The
+title of their paper says attention is all you need. Almost every large language
+model since is a variation on that design.
+
+<Callout type="tip" title="Mira's rule of thumb">
+When a transformer bug confuses you, shrink it to three tokens and width two, and
+print the attention weights. Each row must sum to 1, and masked entries must be
+exactly 0. Most bugs show up right there.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### Scaled dot-product attention
+
+Pack the queries into a matrix $Q$ (one row per query, width $d_k$), the keys
+into $K$ (one row per key, the same width $d_k$) and the values into $V$ (one row
+per key, width $d_v$). Then
+
+$$
+\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{Q K^{\top}}{\sqrt{d_k}}\right) V .
+$$
+
+Read it right to left in three steps:
+
+1. **Scores.** $S = Q K^{\top}$: entry $S_{ij}$ is the dot product of query $i$
+   with key $j$. The transpose just means "pair rows of $Q$ with rows of $K$",
+   the many-dot-products-at-once view from the linear algebra quest.
+2. **Weights.** Divide by $\sqrt{d_k}$ and apply softmax to **each row**, so
+   query $i$ gets a probability distribution over the keys.
+3. **Output.** Multiply by $V$: output row $i$ is the weighted sum of the value
+   rows. It has width $d_v$, and there is one output row per query.
+
+```python
+# plain Python, 3 tokens of width 2
+import math
+def softmax(row):
+    top = max(row)
+    e = [math.exp(x - top) for x in row]
+    s = sum(e)
+    return [x / s for x in e]
+
+def attention(Q, K, V, mask=None):
+    d_k = len(K[0])
+    out, W = [], []
+    for i, q in enumerate(Q):
+        s = [sum(a * b for a, b in zip(q, k)) / math.sqrt(d_k) for k in K]
+        if mask:
+            s = [x if mask[i][j] else float("-inf") for j, x in enumerate(s)]
+        w = softmax(s)
+        W.append([round(x, 3) for x in w])
+        out.append([round(sum(w[j] * V[j][c] for j in range(len(V))), 3) for c in range(len(V[0]))])
+    return out, W
+
+Q = K = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]
+V = [[10.0, 0.0], [0.0, 10.0], [5.0, 5.0]]
+out, W = attention(Q, K, V)
+print(W)    # [[0.401, 0.198, 0.401], [0.198, 0.401, 0.401], [0.248, 0.248, 0.503]]
+print(out)  # [[6.017, 3.983], [3.983, 6.017], [5.0, 5.0]]
+```
+
+Token 0 matches itself and token 2 equally well, so it puts 0.401 on each and
+less on token 1. Its output is pulled towards their values.
+
+### Why divide by sqrt(d_k)
+
+Vaswani et al. give the reason in a footnote. If the entries of $q$ and $k$ are
+independent with mean 0 and variance 1, their dot product
+$q \cdot k = \sum_{i=1}^{d_k} q_i k_i$ has mean 0 and **variance $d_k$**. Wider
+heads give bigger scores, and big scores push the softmax into a region where it
+is almost one-hot and its gradients are tiny. Dividing by $\sqrt{d_k}$ brings the
+variance back to about 1. The paper notes that unscaled dot products did worse
+than additive attention for large $d_k$ and suspects this is why.
+
+```python
+# plain Python: the variance of q . k grows like d (random.seed(0), Python 3.13)
+import random
+random.seed(0)
+for d in (4, 64, 1024):
+    dots = []
+    for _ in range(2000):
+        q = [random.gauss(0, 1) for _ in range(d)]
+        k = [random.gauss(0, 1) for _ in range(d)]
+        dots.append(sum(a * b for a, b in zip(q, k)))
+    m = sum(dots) / len(dots)
+    var = sum((x - m) ** 2 for x in dots) / len(dots)
+    print(d, round(var, 1), round(var / d, 2))
+# 4 3.8 0.96
+# 64 64.2 1.0
+# 1024 998.3 0.97
+```
+
+And here is what large scores do to a softmax: the same ranking, eight times
+larger, is almost a hard choice.
+
+```python
+print([round(w, 4) for w in softmax([2.0, 1.0, 0.0])])    # [0.6652, 0.2447, 0.09]
+print([round(w, 4) for w in softmax([16.0, 8.0, 0.0])])   # [0.9997, 0.0003, 0.0]
+```
+
+D2L (section 10.2) describes the factor as an inverse temperature for the
+softmax, the same temperature idea you will meet again when language models
+sample text.
+
+<Step prompt="A head has d_k = 64. Without scaling, roughly how large is the standard deviation of a score, if query and key entries have variance 1?">
+About 8: the variance is 64, so the standard deviation is sqrt(64) = 8.
+Dividing by sqrt(64) = 8 brings it back to about 1.
+</Step>
+
+### Queries, keys and values are learned projections
+
+Where do $Q$, $K$ and $V$ come from? In self-attention all three are linear maps
+of the same input matrix $X$ (one row per token, width $d_{\text{model}}$):
+
+$$
+Q = X W^Q, \quad K = X W^K, \quad V = X W^V
+$$
+
+The three weight matrices are learned by backpropagation like any dense layer
+(no bias is shown in the paper's equations; PyTorch's module has `bias=True` by
+default). Separate projections matter: what a token *looks for* (its query) can
+differ from what it *advertises* (its key) and from what it *hands over* (its
+value). Without them a token's score with itself would usually be the largest,
+since $x \cdot x \ge 0$.
+
+**Self versus cross attention.** In **self-attention** $Q$, $K$ and $V$ all come
+from the same sequence. In **cross-attention** (the paper calls it
+encoder-decoder attention) the queries come from the decoder and the keys and
+values from the encoder's output, so every target position can look at every
+source position, exactly Bahdanau's idea. Then $Q$ may have a different number of
+rows from $K$ and $V$; the weight matrix is (target length) x (source length).
+
+### Masking: -inf before the softmax
+
+Two situations need some scores switched off:
+
+- **Causal (look-ahead) mask.** A model that generates text left to right must
+  not peek at future tokens during training. The paper masks the decoder's
+  self-attention by setting the illegal scores to $-\infty$ inside the softmax.
+  Query $i$ may attend to key $j$ only when $j \le i$; the diagonal is allowed.
+- **Padding mask.** Batches pad short sequences to a common length with filler
+  tokens. Keys at padded positions should get no weight.
+
+Why $-\infty$? Because $e^{-\infty} = 0$: the weight is exactly zero, and the
+softmax renormalises the remaining weights so the row still sums to 1. A score of
+0 is not a mask; it still gets weight.
+
+```python
+print([round(w, 3) for w in softmax([1.0, 0.0, 2.0])])            # [0.245, 0.09, 0.665]
+print([round(w, 3) for w in softmax([1.0, float("-inf"), 2.0])])  # [0.269, 0.0, 0.731]
+
+causal = [[j <= i for j in range(3)] for i in range(3)]
+out, W = attention(Q, K, V, causal)
+print(W)    # [[1.0, 0.0, 0.0], [0.33, 0.67, 0.0], [0.248, 0.248, 0.503]]
+print(out)  # [[10.0, 0.0], [3.302, 6.698], [5.0, 5.0]]
+```
+
+Token 0 can only see itself, so its output is exactly its own value. Token 2 sees
+everything and is unchanged from before.
+
+**The fully masked row.** If every key in a row is masked, the softmax divides
+$0$ by $0$. Libraries handle this differently: D2L's masked softmax fills masked
+scores with the most negative finite number of the dtype instead of $-\infty$
+partly for this reason, and zeroes such rows afterwards (TODO-VERIFY: read from
+a summary of that section, not line by line). This quest's challenge raises
+`ValueError` instead, so the bug cannot hide.
+
+<Step prompt="Two masks for 4 tokens: causal, and padding where only the first 3 tokens are real. Which keys may query 3 (the padding token itself) attend to if you combine them with AND?">
+Keys 0, 1 and 2. Causal allows 0 to 3, padding removes key 3. The padded query's
+output is usually thrown away later, but its row must not be fully masked.
+</Step>
+
+### Multi-head attention
+
+One attention computes one weighted average per position, which blends
+everything into one mixture. Vaswani et al. instead run $h$ smaller attentions
+("heads") in parallel, each with its own projections of width
+$d_k = d_v = d_{\text{model}} / h$, then concatenate them and project back:
+
+$$
+\mathrm{head}_i = \mathrm{Attention}(Q W_i^Q,\, K W_i^K,\, V W_i^V)
+$$
+
+$$
+\mathrm{MultiHead} = \mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h)\, W^O
+$$
+
+The paper used $h = 8$ and $d_{\text{model}} = 512$, so each head has width 64,
+and notes the total cost is similar to one full-width head. In its ablation
+(Table 3, rows A) a single head was 0.9 BLEU worse than the best setting, and too
+many heads also hurt.
+
+In code you rarely keep $h$ separate weight matrices. You compute $X W^Q$ once
+with one $d_{\text{model}} \times d_{\text{model}}$ matrix and **split its
+columns into $h$ contiguous blocks**, head $k$ taking columns
+$k \cdot d_{\text{head}}$ to $(k+1) \cdot d_{\text{head}} - 1$. That is the same
+as giving head $k$ the matching block of columns of $W^Q$. The PyTorch docs for
+`nn.MultiheadAttention` describe the split this way (each head has dimension
+`embed_dim // num_heads`). Each head scales by $1/\sqrt{d_{\text{head}}}$, the
+width it actually works with, not $1/\sqrt{d_{\text{model}}}$.
+
+<Step prompt="d_model = 512 and h = 8. How many numbers does one head's query vector have, and what does each head divide its scores by?">
+64 numbers per query, and it divides by sqrt(64) = 8.
+</Step>
+
+### Positional information
+
+Attention by itself has no idea of order. Shuffle the input tokens and each
+token's output is the same as before, just shuffled along with them (with no
+mask, attention is *permutation-equivariant*). So "dog bites man" and "man bites
+dog" would look alike. Transformers add position information to the inputs.
+
+**Sinusoidal encodings** (Vaswani et al., section 3.5). For position $pos$ and
+dimension index $i$:
+
+$$
+PE_{(pos,\,2i)} = \sin\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)
+$$
+
+$$
+PE_{(pos,\,2i+1)} = \cos\!\left(\frac{pos}{10000^{2i/d_{\text{model}}}}\right)
+$$
+
+Each pair of columns is a sine and cosine of the **same** angle, with
+wavelengths running from $2\pi$ to $10000 \cdot 2\pi$. The authors chose this
+because, for any fixed offset $k$, $PE_{pos+k}$ is a linear function of
+$PE_{pos}$, which they hoped would make relative positions easy to learn. The
+vectors are **added** to the token embeddings (the paper also multiplies the
+embedding weights by $\sqrt{d_{\text{model}}}$).
+
+```python
+def pe(pos, d):
+    row = []
+    for i in range(d // 2):
+        a = pos / 10000 ** (2 * i / d)
+        row += [math.sin(a), math.cos(a)]
+    return [round(x, 4) for x in row]
+print(pe(0, 4), pe(1, 4), pe(2, 4))
+# [0.0, 1.0, 0.0, 1.0] [0.8415, 0.5403, 0.01, 1.0] [0.9093, -0.4161, 0.02, 0.9998]
+```
+
+Position 0 is always $[0, 1, 0, 1, \dots]$. The first pair turns fast, the last
+pairs barely move.
+
+**Learned position embeddings** are just a trainable table with one vector per
+position. The paper tried them and got nearly identical results (Table 3, row E);
+it kept sinusoids in the hope they extrapolate to longer sequences than seen in
+training. A learned table has no entry beyond its maximum length.
+
+**Rotary position embedding (RoPE)** (Su et al., RoFormer). Instead of adding a
+vector to the input, RoPE rotates each query and key by an angle that depends on
+its position. The RoFormer abstract describes it as encoding absolute position
+with a rotation matrix while making the attention score depend on relative
+position, and lists flexible sequence length and decaying dependence with
+distance among its properties. D2L (section 10.4) explains the link: each
+sin/cos pair is a 2D rotation. RoPE is widely used in recent language models,
+but which ones, and with what settings, is model-specific (TODO-VERIFY against
+each model card before quoting).
+
+### The transformer block
+
+A transformer layer has two sub-layers: multi-head attention, then a
+**position-wise feed-forward network** applied to every row separately,
+
+$$
+\mathrm{FFN}(x) = \max(0,\, x W_1 + b_1)\, W_2 + b_2
+$$
+
+with inner width $d_{ff} = 2048$ for $d_{\text{model}} = 512$ in the paper. Around
+each sub-layer sit two things you already know:
+
+- **Residual connections** ($x + \mathrm{Sublayer}(x)$), from He et al.'s ResNets,
+  so gradients have a short path through a deep stack (the backpropagation quest
+  explained why that matters).
+- **Layer normalisation** (Ba, Kiros and Hinton, 2016). Unlike batch norm it
+  normalises over the features of **one** example, not over the batch, so it does
+  the same thing in training and at test time and does not depend on batch size.
+  For each row: subtract the mean, divide by $\sqrt{\text{variance} + \epsilon}$,
+  then multiply by a learned gain $\gamma$ and add a learned bias $\beta$.
+  PyTorch's `nn.LayerNorm` uses the biased (population) variance and
+  $\epsilon = 10^{-5}$ by default.
+
+```python
+def layer_norm(row, eps=1e-5):
+    mu = sum(row) / len(row)
+    var = sum((x - mu) ** 2 for x in row) / len(row)   # divide by n, not n - 1
+    return [round((x - mu) / math.sqrt(var + eps), 4) for x in row]
+print(layer_norm([2.0, 4.0, 6.0, 8.0]))   # [-1.3416, -0.4472, 0.4472, 1.3416]
+```
+
+**Where the norm goes.** The original paper computes
+$\mathrm{LayerNorm}(x + \mathrm{Sublayer}(x))$: normalise *after* the residual
+add, called **post-LN**. Xiong et al. (2020) prove, at initialisation, that post-LN
+gives large expected gradients for the parameters near the output, which is why
+it needs a careful learning-rate warmup. Putting the norm *inside* the residual
+branch, $x + \mathrm{Sublayer}(\mathrm{LayerNorm}(x))$ (**pre-LN**), gives
+well-behaved gradients, and their experiments trained pre-LN models without
+warmup. Pre-LN is common in later models (TODO-VERIFY per model); The Annotated
+Transformer's code also
+puts the norm first "for code simplicity", as its comment says, even though it
+follows the paper elsewhere.
+
+### Encoder, decoder, encoder-decoder
+
+- **Encoder-decoder** (the original): the encoder runs unmasked self-attention
+  over the source; each decoder layer has masked self-attention, then
+  cross-attention to the encoder's output, then the FFN. Six layers each in the
+  paper. Built for translation and other sequence-to-sequence tasks.
+- **Encoder-only**: a stack of unmasked self-attention layers that produces a
+  vector per token, used for classification and embeddings (BERT is the usual
+  example; TODO-VERIFY: the BERT paper was not read for this lesson).
+- **Decoder-only**: a stack of causally masked self-attention layers trained to
+  predict the next token. This is the shape of most current language models; the
+  realm 6 quest *How large language models work* (coming later) starts from here.
+
+### Cost: quadratic in sequence length
+
+Table 1 of the paper compares layer types for sequence length $n$ and width $d$:
+
+| Layer | Work per layer | Sequential steps | Longest path between positions |
+| --- | --- | --- | --- |
+| Self-attention | $O(n^2 d)$ | $O(1)$ | $O(1)$ |
+| Recurrent | $O(n d^2)$ | $O(n)$ | $O(n)$ |
+| Convolutional | $O(k n d^2)$ | $O(1)$ | $O(\log_k n)$ |
+
+Self-attention connects any two positions in one step and parallelises well, and
+the paper notes it is cheaper than a recurrent layer when $n$ is smaller than $d$. But both its
+work and, if you store the score matrix, its memory grow with $n^2$:
+
+```python
+for n in (1024, 8192, 131072):
+    print(n, n * n, n * n * 2 / 2**20)   # tokens, scores, MiB at 2 bytes each
+# 1024 1048576 2.0
+# 8192 67108864 128.0
+# 131072 17179869184 32768.0
+```
+
+That is per head and per layer. Long contexts are mostly a fight with this table.
+
+### Where minitorch fits
+
+This repository's `packages/minitorch` already has the pieces a tiny transformer
+needs in principle: matrix multiply (`@`), `exp`, `sum` with an axis, `.T`,
+`reshape` and a max-shifted `log_softmax`, all with autograd. It has no softmax
+layer, no layer norm, no attention and no masking helper. After the challenges you
+could add `softmax`, `LayerNorm` and a single-head `Attention` module to minitorch
+and train it on a toy task; it will be very slow, which is an honest lesson about
+why GPUs and fused kernels exist.
+
+---
+
+## L3. Build it
+
+Two challenges, plain Python lists of floats, no NumPy.
+
+1. **`scaled-dot-product-attention`**. Write `softmax_rows` (max-subtracted,
+   `-inf` gives exactly 0, a fully masked row raises `ValueError`),
+   `attention(Q, K, V, mask=None)` returning `(output, weights)`, `causal_mask(n)`
+   and `padding_mask(length, n)`. The tests compare against a separate reference,
+   check that rows of weights sum to 1, that masked weights are exactly 0, that a
+   causal output row does not change when you edit later value rows, that the
+   scale is $1/\sqrt{d_k}$ (not $d_k$, not the value width, not the number of
+   rows), cross-attention with different row counts, that inputs are untouched,
+   and the `ValueError` shape cases.
+2. **`multi-head-and-positions`**. Write `split_heads`, `merge_heads`,
+   `multi_head_attention(X, Wq, Wk, Wv, Wo, h, mask=None)`,
+   `sinusoidal_positions(n, d)` and `layer_norm(X, gamma, beta, eps=1e-5)`. The
+   tests check contiguous head blocks, that one head equals plain attention on
+   the projections, that changing head 0's slice of `Wq` leaves head 1 alone, that
+   `Wo` is applied, the mask in every head, position 0 being `[0, 1, 0, 1, ...]`,
+   the exact sin and cos formula, rows of `layer_norm` with mean 0 and variance
+   about 1, the population variance and where `eps` goes.
+
+<Callout type="tip" title="Read the spec twice">
+Attention code fails quietly: a wrong scale, a transposed mask or the wrong
+softmax axis still produces numbers that look plausible. The starter files pin
+down every convention (which axis, which width, True means "may attend"). Check
+the shape of every intermediate matrix on paper before you run anything.
+</Callout>
+
+---
+
+## L4. Production reality
+
+In practice you call a fused kernel. Realm 5 opens with *PyTorch basics* (coming
+later); here is what transfers, based on the PyTorch 2.16 docs.
+
+### torch.nn.functional.scaled_dot_product_attention
+
+The documented signature is
+`scaled_dot_product_attention(query, key, value, attn_mask=None, dropout_p=0.0, is_causal=False, scale=None, enable_gqa=False)`.
+
+- The default scale is $1/\sqrt{E}$, with $E$ the query and key width; `scale`
+  can only be passed as a keyword.
+- A **boolean** `attn_mask` uses the same convention as this quest: `True` means
+  the element takes part in attention. A float mask is **added** to the scores.
+- `is_causal=True` applies a causal mask; the docs say setting both `attn_mask`
+  and `is_causal` is an error.
+- The docs' reference implementation fills masked positions with
+  `float("-inf")` before the softmax, exactly as here.
+- Dropout is always applied with `dropout_p`; the docs show passing 0.0 when the
+  module is not training. The page marks the function as beta.
+- On supported hardware it dispatches to fused kernels; the docs list
+  FlashAttention-2, a memory-efficient kernel and a C++ fallback, all enabled by
+  default, and outputs can differ slightly between them.
+
+```python
+# NOT RUNNABLE HERE: PyTorch is not loaded in this site's browser runner.
+import torch
+import torch.nn.functional as F
+
+B, H, L, D = 2, 8, 128, 64                      # batch, heads, length, head width
+q = torch.randn(B, H, L, D)
+k = torch.randn(B, H, L, D)
+v = torch.randn(B, H, L, D)
+out = F.scaled_dot_product_attention(q, k, v, is_causal=True)   # (B, H, L, D)
+```
+
+### torch.nn.MultiheadAttention
+
+Constructor (2.16 docs):
+`MultiheadAttention(embed_dim, num_heads, dropout=0.0, bias=True, add_bias_kv=False, add_zero_attn=False, kdim=None, vdim=None, batch_first=False, device=None, dtype=None)`.
+Forward:
+`forward(query, key, value, key_padding_mask=None, need_weights=True, attn_mask=None, average_attn_weights=True, is_causal=False)`.
+
+Three traps:
+
+- **`batch_first` defaults to `False`**, so inputs are (sequence, batch,
+  feature). Pass `batch_first=True` if your tensors are (batch, sequence,
+  feature), or it silently attends across the wrong axis.
+- **Its boolean masks mean the opposite of SDPA's.** For `key_padding_mask` and
+  `attn_mask` here, `True` means *ignored* / *not allowed to attend*. The SDPA
+  docs point out this inversion. Converting between the two is a classic bug.
+- **`need_weights=True` by default** returns the weights averaged over heads
+  (`average_attn_weights=True`). The docs say the module uses the optimised
+  SDPA implementation when it can; check the conditions on that page before
+  relying on the fast path.
+
+```python
+# NOT RUNNABLE HERE: PyTorch is not loaded in this site's browser runner.
+mha = torch.nn.MultiheadAttention(embed_dim=512, num_heads=8, batch_first=True)
+x = torch.randn(4, 100, 512)                      # (batch, seq, feature)
+pad = torch.zeros(4, 100, dtype=torch.bool)       # True = this key is padding
+pad[:, 90:] = True
+y, _ = mha(x, x, x, key_padding_mask=pad, need_weights=False)
+```
+
+### The KV cache
+
+When a decoder generates text one token at a time, the keys and values of the
+earlier tokens never change (with a causal mask, old positions cannot see new
+ones). So each layer stores them, and a new token computes only its own query,
+key and value and attends over the cache. The cost per new token becomes
+$O(n\,d)$ attention work per layer instead of recomputing the whole prefix.
+
+The price is memory: 2 (keys and values) x layers x KV heads x head width x tokens
+numbers. For an illustrative configuration (not any particular model) in 16-bit
+floats:
+
+```python
+layers, kv_heads, d_head, tokens, bytes_per = 32, 32, 128, 4096, 2
+b = 2 * layers * kv_heads * d_head * tokens * bytes_per
+print(b, b / 2**30)                                    # 2147483648 2.0
+print(2 * layers * 8 * d_head * tokens * bytes_per / 2**30)   # 0.5
+```
+
+Two GiB per sequence of 4096 tokens, multiplied by the batch size. Shazeer (2019)
+points out that incremental decoding is often slow because of the memory
+bandwidth needed to keep reloading these key and value tensors, which motivates
+sharing them across heads (the last line, with 8 KV heads, is the grouped-query
+idea from L5).
+
+### FlashAttention: exact, but IO-aware
+
+Dao et al. (2022) argue that attention is slow on GPUs mainly because of memory
+traffic between the large high-bandwidth memory (HBM) and the small fast on-chip
+SRAM, not because of the arithmetic. FlashAttention splits $Q$, $K$ and $V$ into
+tiles that fit in SRAM and computes the softmax piece by piece, so the full
+$n \times n$ score matrix is never written to HBM. The result is the **same
+attention**, not an approximation. Their abstract reports, for example, a 3x
+speedup on GPT-2 with sequence length 1K and a 15% end-to-end speedup on
+BERT-large over the MLPerf 1.1 record. In PyTorch you usually get a kernel of
+this kind through `scaled_dot_product_attention` without writing anything
+yourself.
+
+### Softmax in low precision
+
+Training often runs in 16-bit floats. float16's largest finite value is 65504,
+and $e^{11} \approx 59874$ already uses most of that range:
+
+```python
+import struct
+def f16(x):                              # round-trip through IEEE half precision
+    return struct.unpack("e", struct.pack("e", x))[0]
+print(f16(65504.0), f16(0.1))            # 65504.0 0.0999755859375
+try:
+    f16(70000.0)
+except OverflowError as e:
+    print("OverflowError:", e)           # OverflowError: float too large to pack with e format
+```
+
+So the max-subtraction trick from the backpropagation quest is not optional.
+Masking constants matter too: D2L notes that a filler such as `-1e6` does not fit
+in float16, which is one reason implementations use the dtype's most negative
+finite value or `-inf`. Whether a fused kernel does its softmax arithmetic in
+32-bit internally is kernel-specific (TODO-VERIFY per kernel); check its
+documentation rather than assuming.
+
+### A checklist before you trust an attention layer
+
+- Print shapes at every step: (batch, heads, length, head width) is the usual
+  layout for SDPA; `nn.MultiheadAttention` defaults to sequence-first.
+- Check the mask convention of the exact function you call (True = attend in
+  SDPA, True = ignore in `nn.MultiheadAttention`).
+- On a 3-token input, rows of the weights sum to 1 and masked entries are 0.
+- With a causal mask, changing a later token must not change earlier outputs.
+- Know whether your model is pre-LN or post-LN and whether it needs warmup.
+- Budget the KV cache before you pick a batch size and context length.
+
+---
+
+## L5. Frontier
+
+A map, not a manual. These are research results read as abstracts; check the
+papers before relying on them.
+
+**Multi-query and grouped-query attention.** Shazeer (2019) proposes
+**multi-query attention (MQA)**: all query heads share one key head and one value
+head, which shrinks the KV cache and the memory bandwidth of decoding; the
+abstract reports much faster decoding with only minor quality loss. Ainslie et al.
+(2023) propose **grouped-query attention (GQA)**, in between: groups of query heads
+share a key-value head. They report that GQA reaches quality close to full
+multi-head attention at speed comparable to MQA, and that existing checkpoints
+can be converted ("uptrained") with about 5% of the original pre-training compute.
+PyTorch's SDPA has an experimental `enable_gqa` flag for this layout.
+
+**Sliding-window and sparse attention.** Restrict each query to a neighbourhood
+of $r$ keys and the cost drops to $O(r\,n\,d)$; the original paper already lists
+this "restricted" self-attention in Table 1. Longformer (Beltagy, Peters and
+Cohan, 2020) combines local windowed attention with a few task-chosen global
+tokens, scaling linearly with sequence length, and reports strong results on
+long-document tasks. D2L section 10.6 covers windowed and linear attention.
+
+**Linear attention.** Katharopoulos et al. (2020) replace the softmax with a
+kernel feature map so that, by reordering the matrix products, the cost becomes
+linear in sequence length; their abstract notes this makes an autoregressive
+transformer look like an RNN, and reports large speedups for long sequences.
+
+**State-space models.** Mamba (Gu and Dao, 2023) is a sequence model with no
+attention at all, built from selective state-space layers whose parameters
+depend on the input. The abstract claims linear scaling in sequence length,
+about 5x higher inference throughput than transformers, and that Mamba-3B matches
+transformers twice its size on language modelling. These are the authors'
+claims; how such models compare at large scale, and hybrids that mix them with
+attention, are active research.
+
+**Open questions to carry forward.** Which tasks really need full $n^2$
+attention, and which are served by windows, compression or recurrence? How do
+position encodings behave far beyond the training length? Realm 5's *PyTorch
+basics* (coming later) teaches the framework these layers live in, and Realm 6's
+*Tokenization* and *How large language models work* (both coming later) build a
+language model on top of this block.
+
+---
+
+## Game
+
+No mini-game yet for this quest. For practice, take the three-token example in
+L2, double every entry of Q and predict, before running, whether the weights get
+sharper or flatter. Then add a fourth token that is a copy of token 2 and predict
+what happens to token 0's weights.

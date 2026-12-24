@@ -1,0 +1,337 @@
+- id: why-attention-bottleneck
+  question: What problem did Bahdanau, Cho and Bengio (2014) set out to fix with attention in neural machine translation?
+  options:
+  - The encoder squeezed the whole source sentence into one fixed-length vector, which they conjectured was a bottleneck; attention lets the decoder soft-search the source for the relevant parts at each step
+  - RNNs could not be trained with backpropagation
+  - Translation models were too small to store a vocabulary
+  - The softmax over the vocabulary was too slow
+  answer: 0
+  explanation: Their abstract describes encoder-decoder models that encode a sentence into a fixed-length vector and conjectures that this vector is the bottleneck. Their model instead learns, at every output word, a weighted mix of the encoder states, and the weights look like soft alignments.
+  whyWrong:
+    "1": RNNs were trained with backpropagation through time long before 2014.
+    "2": Vocabulary size is a separate issue; the paper is about the fixed-length summary.
+    "3": The output softmax cost is not what attention addresses.
+- id: why-scale-sqrt-dk
+  question: Why does scaled dot-product attention divide the scores by sqrt(d_k)?
+  options:
+  - To make the weights sum to 1
+  - If query and key entries have mean 0 and variance 1, their dot product has variance d_k; large scores push the softmax into regions with tiny gradients, and dividing by sqrt(d_k) brings the variance back to about 1
+  - Because the keys are normalised to length sqrt(d_k)
+  - To make attention cost O(n) instead of O(n^2)
+  answer: 1
+  explanation: This is the argument in the footnote of Vaswani et al. (2017). Without the scale, wide heads produce scores with a standard deviation of about sqrt(d_k), and the softmax becomes nearly one-hot, which slows learning.
+  whyWrong:
+    "0": The softmax already makes each row sum to 1; the scale does not change that.
+    "2": Keys are not normalised; they are raw learned projections.
+    "3": Scaling changes no complexity; the score matrix is still n by n.
+- id: qkv-roles
+  question: In self-attention, where do the queries, keys and values come from?
+  options:
+  - Q is the input, K is its transpose and V is the identity matrix
+  - Q and K are fixed random matrices and only V is learned
+  - They are three learned linear projections of the same input sequence, X Wq, X Wk and X Wv
+  - They come from three different sentences
+  answer: 2
+  explanation: In self-attention all three are computed from the same layer input with separate learned weight matrices. Separate projections let a token look for one thing (its query) while advertising another (its key) and handing over a third (its value).
+  whyWrong:
+    "0": K^T appears inside the formula, but K itself is a learned projection; V is not the identity.
+    "1": All three projections are learned by backpropagation.
+    "3": That would be closer to cross-attention, and even there it is two sequences, not three.
+- id: cross-attention
+  question: In the original transformer's encoder-decoder attention, which sequence provides the queries and which provides the keys and values?
+  options:
+  - Queries, keys and values all come from the encoder
+  - Queries come from the encoder; keys and values come from the decoder
+  - Queries, keys and values all come from the decoder
+  - Queries come from the previous decoder layer; keys and values come from the encoder output
+  answer: 3
+  explanation: Vaswani et al. section 3.2.3 says the queries come from the previous decoder layer and the memory keys and values from the output of the encoder, so every decoder position can attend over all input positions. The weight matrix is target length by source length.
+  whyWrong:
+    "0": That is the encoder's own self-attention.
+    "1": It is the other way round.
+    "2": That is the decoder's masked self-attention sub-layer.
+- id: mask-before-softmax
+  question: How does the original transformer stop decoder positions from attending to later positions?
+  options:
+  - It sets the illegal scores to -inf inside the softmax, so their weights are exactly 0 and the remaining weights still sum to 1
+  - It sets the illegal weights to 0 after the softmax
+  - It deletes the future tokens from the input
+  - It reverses the sequence before the decoder
+  answer: 0
+  explanation: The paper masks out illegal connections by setting those softmax inputs to minus infinity. exp(-inf) is 0, and the softmax renormalises over the allowed keys. Zeroing weights after the softmax would leave rows that no longer sum to 1.
+  whyWrong:
+    "1": After the softmax the row would sum to less than 1 unless you renormalise; the paper masks the input to the softmax.
+    "2": During training the whole target sequence is processed at once; masking, not deletion, hides the future.
+    "3": Reversing does not stop information flowing from later positions.
+- id: multi-head-why
+  question: Which statement about multi-head attention in Vaswani et al. is correct?
+  options:
+  - Each head uses the full d_model width, so 8 heads cost 8 times as much as one
+  - h heads each project to d_model / h dimensions, run attention in parallel, are concatenated and projected by W^O, at a total cost similar to one full-width head
+  - Heads share the same projections and differ only in their random initial weights
+  - Multi-head attention removes the need for a softmax
+  answer: 1
+  explanation: The paper uses h = 8 heads with d_k = d_v = 64 for d_model = 512 and notes the total cost is similar to single-head attention at full width. In their ablation a single head was 0.9 BLEU worse than the best setting.
+  whyWrong:
+    "0": Each head works at the reduced width d_model / h.
+    "2": Every head has its own learned projections W_i^Q, W_i^K and W_i^V.
+    "3": Every head still applies a softmax to its own scores.
+- id: why-positions
+  question: Why does a transformer need positional information added to its inputs?
+  options:
+  - Because the softmax needs positive inputs
+  - To make the embeddings unit length
+  - Self-attention without a mask treats the input as an unordered set; shuffling the tokens just shuffles the outputs, so word order would be invisible
+  - Positions are only needed for images, not text
+  answer: 2
+  explanation: Attention compares every query with every key regardless of where they are, so it is permutation-equivariant. Vaswani et al. add positional encodings to the embeddings at the bottom of the encoder and decoder so the model can use order.
+  whyWrong:
+    "0": Softmax works with any real inputs.
+    "1": Positional encodings are added to embeddings; they do not normalise them.
+    "3": Word order matters for text; "dog bites man" is not "man bites dog".
+- id: post-ln-vs-pre-ln
+  question: What do Xiong et al. (2020) find about where layer normalisation goes in a transformer?
+  options:
+  - Layer norm should be removed entirely
+  - Post-LN trains faster than pre-LN in every experiment
+  - Layer norm only matters in the decoder
+  - In the original post-LN design the expected gradients near the output are large at initialisation, so warmup is needed; putting layer norm inside the residual branch (pre-LN) gives well-behaved gradients and they trained it without warmup
+  answer: 3
+  explanation: Their abstract says the location of layer normalisation matters, proves with mean field theory that post-LN has large expected gradients near the output layer at initialisation, and reports that pre-LN without warmup reaches comparable results with less training time and tuning.
+  whyWrong:
+    "0": Both variants keep layer norm; they differ in where it sits.
+    "1": They report the opposite, that pre-LN without warmup needed significantly less training time.
+    "2": The analysis is about the residual blocks in general, not only the decoder.
+- id: attention-complexity
+  question: According to Table 1 of Vaswani et al., how does the work per layer of self-attention grow with sequence length n and width d?
+  options:
+  - O(n^2 d), with O(1) sequential operations and an O(1) longest path between positions
+  - O(n d)
+  - O(n d^2), like a recurrent layer
+  - O(log n)
+  answer: 0
+  explanation: Every query is compared with every key, n^2 dot products of length d. A recurrent layer is O(n d^2) but needs O(n) sequential steps. The paper notes self-attention is faster when n is smaller than d; for long sequences the n^2 term dominates.
+  whyWrong:
+    "1": That would be linear attention or a fixed-window variant.
+    "2": That is the recurrent row of the table.
+    "3": No row of the table is logarithmic in work; log appears only in the convolution path length.
+- id: kv-cache
+  question: Why do decoders keep a KV cache during text generation?
+  options:
+  - To store the gradients for the next training step
+  - With a causal mask the keys and values of earlier tokens never change, so each layer stores them and a new token only computes its own query, key and value and attends over the cache
+  - Because the softmax needs the previous token's probabilities
+  - To share weights between the encoder and the decoder
+  answer: 1
+  explanation: Recomputing every earlier token at each step would waste work. The cache trades memory, 2 x layers x KV heads x head width x tokens numbers, for speed. Shazeer (2019) notes that reloading these tensors makes incremental decoding memory-bandwidth bound.
+  whyWrong:
+    "0": Generation is inference; there are no gradients to store.
+    "2": The cache stores keys and values, not probabilities.
+    "3": Weight sharing is unrelated to caching activations.
+- id: flashattention-exact
+  question: Which statement about FlashAttention (Dao et al., 2022) is correct?
+  options:
+  - It approximates attention with a low-rank matrix
+  - It reduces the arithmetic of attention to O(n)
+  - It computes exact attention but in tiles kept in on-chip SRAM, reducing reads and writes to GPU high-bandwidth memory; it never materialises the full n x n matrix in HBM
+  - It only works for encoder models
+  answer: 2
+  explanation: The paper's title calls it fast and memory-efficient exact attention with IO-awareness. The arithmetic is still quadratic; the gain comes from fewer memory accesses between HBM and SRAM.
+  whyWrong:
+    "0": It is exact; the block-sparse extension is the approximate variant.
+    "1": The work is still O(n^2 d); what drops is memory traffic and extra memory.
+    "3": The abstract reports speedups on BERT and GPT-2, an encoder and a decoder.
+- id: gqa-mqa
+  question: How do multi-query attention (MQA) and grouped-query attention (GQA) differ from standard multi-head attention?
+  options:
+  - They use more key and value heads than query heads
+  - They remove the softmax
+  - They only change the positional encoding
+  - MQA shares one key head and one value head across all query heads; GQA uses an intermediate number of key-value heads, each shared by a group of query heads, so the KV cache is smaller
+  answer: 3
+  explanation: Shazeer (2019) proposes sharing keys and values across heads to cut decoding memory bandwidth. Ainslie et al. (2023) generalise this to groups and report quality close to multi-head attention at speed comparable to MQA.
+  whyWrong:
+    "0": They use fewer key-value heads, never more.
+    "1": Both keep the usual softmax attention.
+    "2": Positions are unchanged; only the number of key and value heads changes.
+- id: predict-masked-softmax
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import math
+    row = [1.0, float("-inf"), 2.0]
+    top = max(row)
+    e = [math.exp(x - top) for x in row]
+    print([round(x / sum(e), 3) for x in e])
+  options:
+  - '[0.269, 0.0, 0.731]'
+  - '[0.245, 0.09, 0.665]'
+  - '[0.333, 0.0, 0.667]'
+  - '[nan, 0.0, nan]'
+  answer: 0
+  explanation: exp(-inf) is exactly 0, so the masked entry gets no weight and the other two are a softmax over [1, 2] alone, 1 / (1 + e) and e / (1 + e). Subtracting the maximum keeps the largest exponent at exp(0) = 1.
+  whyWrong:
+    "1": That is the softmax of [1, 0, 2], where the middle score was set to 0 instead of -inf.
+    "2": That divides the raw scores by their sum instead of using exponentials.
+    "3": Only a row that is entirely -inf gives 0 / 0; here the maximum is 2.0.
+- id: predict-causal-mask
+  kind: predict-output
+  question: What does this print?
+  code: |
+    n = 3
+    mask = [[j <= i for j in range(n)] for i in range(n)]
+    print([[int(ok) for ok in row] for row in mask])
+  options:
+  - '[[1, 1, 1], [0, 1, 1], [0, 0, 1]]'
+  - '[[1, 0, 0], [1, 1, 0], [1, 1, 1]]'
+  - '[[0, 0, 0], [1, 0, 0], [1, 1, 0]]'
+  - '[[1, 0, 0], [0, 1, 0], [0, 0, 1]]'
+  answer: 1
+  explanation: Row i is query i and column j is key j. A causal mask lets query i see keys 0 to i, including itself, so it is lower triangular with ones on the diagonal.
+  whyWrong:
+    "0": That is the transpose, which lets every query see only the future.
+    "2": That excludes the diagonal, so query 0 would have nothing to attend to.
+    "3": That lets each token see only itself.
+- id: predict-scaled-score
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import math
+    q = [1.0] * 16
+    k = [0.5] * 16
+    dot = sum(a * b for a, b in zip(q, k))
+    print(dot, dot / math.sqrt(len(k)))
+  options:
+  - 8.0 0.5
+  - 16.0 4.0
+  - 8.0 2.0
+  - 8.0 8.0
+  answer: 2
+  explanation: The dot product is 16 x 1.0 x 0.5 = 8.0. With d_k = 16, the scaled score is 8.0 / sqrt(16) = 8.0 / 4 = 2.0.
+  whyWrong:
+    "0": That divides by d_k = 16 instead of its square root.
+    "1": Each product is 0.5, not 1.0, so the dot product is 8.0.
+    "3": The second number is divided by sqrt(16) = 4.
+- id: predict-position-zero
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import math
+    d, pos = 6, 0
+    row = []
+    for i in range(d // 2):
+        angle = pos / 10000 ** (2 * i / d)
+        row += [math.sin(angle), math.cos(angle)]
+    print(row)
+  options:
+  - '[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]'
+  - '[1.0, 0.0, 1.0, 0.0, 1.0, 0.0]'
+  - '[0.0, 1.0, 0.0, 0.1, 0.0, 0.01]'
+  - '[0.0, 1.0, 0.0, 1.0, 0.0, 1.0]'
+  answer: 3
+  explanation: At position 0 every angle is 0, so each sine column is sin(0) = 0.0 and each cosine column is cos(0) = 1.0. The sinusoidal encoding of position 0 is always [0, 1, 0, 1, ...].
+  whyWrong:
+    "0": The cosine columns are cos(0) = 1, not 0.
+    "1": That swaps sin and cos.
+    "2": The frequency changes across columns, but at position 0 every angle is 0 whatever the frequency.
+- id: predict-split-heads
+  kind: predict-output
+  question: What does this print?
+  code: |
+    X = [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]]
+    h = 3
+    d_head = len(X[0]) // h
+    heads = [[row[k * d_head:(k + 1) * d_head] for row in X] for k in range(h)]
+    print(heads[1])
+  options:
+  - '[[3, 4], [9, 10]]'
+  - '[[2, 5], [8, 11]]'
+  - '[[7, 8, 9, 10, 11, 12]]'
+  - '[[1, 2], [7, 8]]'
+  answer: 0
+  explanation: With d_model = 6 and h = 3, each head has width 2. Head 1 takes the contiguous columns 2 and 3 (zero-based) of every row, here the values 3, 4 and 9, 10.
+  whyWrong:
+    "1": That is a strided split, row[k::h], a different layout.
+    "2": Heads split columns, not rows.
+    "3": That is head 0.
+- id: spot-bug-mask-after-softmax
+  kind: spot-bug
+  question: This attention code is meant to apply a causal mask. What is the bug?
+  code: |
+    def masked_attention(Q, K, V):
+        n, d_k = len(Q), len(K[0])
+        out = []
+        for i in range(n):
+            s = [sum(a * b for a, b in zip(Q[i], K[j])) / d_k ** 0.5 for j in range(n)]
+            w = softmax(s)
+            w = [w[j] if j <= i else 0.0 for j in range(n)]
+            out.append([sum(w[j] * V[j][c] for j in range(n)) for c in range(len(V[0]))])
+        return out
+  options:
+  - The scale should be 1 / d_k
+  - The mask is applied after the softmax, so the remaining weights no longer sum to 1; set future scores to -inf before the softmax instead
+  - The causal condition should be j >= i
+  - There is no bug
+  answer: 1
+  explanation: Zeroing weights after the softmax leaves each row summing to less than 1, which shrinks the outputs of early positions. Masking the scores with -inf before the softmax gives exactly 0 to future keys and renormalises over the allowed ones.
+  whyWrong:
+    "0": 1 / sqrt(d_k) is the correct scale, which d_k ** 0.5 computes.
+    "2": j <= i is the right causal condition; j >= i would look only at the future.
+    "3": The rows of w do not sum to 1 for any query that has masked keys.
+- id: spot-bug-head-scale
+  kind: spot-bug
+  question: In this multi-head attention with d_model = 512 and h = 8, what is wrong with the scale?
+  code: |
+    d_model, h = 512, 8
+    d_head = d_model // h
+    scale = 1.0 / math.sqrt(d_model)
+    for k in range(h):
+        scores_k = [[dot(q, key) * scale for key in K_heads[k]] for q in Q_heads[k]]
+        ...
+  options:
+  - The scale should be sqrt(d_model)
+  - The scale should differ for each head k
+  - Each head compares 64-wide vectors, so the scale should be 1 / sqrt(d_head) = 1 / 8, not 1 / sqrt(512)
+  - There is no bug; the scale always uses d_model
+  answer: 2
+  explanation: The variance argument applies to the dot products actually computed, which have length d_head = 64 here. Scaling by 1 / sqrt(512) makes every head's scores about 2.8 times too small, so the softmax is flatter than intended.
+  whyWrong:
+    "0": Multiplying by sqrt(d_model) would make the scores larger, the opposite of the intent.
+    "1": All heads have the same width, so they share the same scale.
+    "3": The formula uses d_k, the key width inside the attention, which is d_head in each head.
+- id: spot-bug-batch-first
+  kind: spot-bug
+  question: This PyTorch code is NOT runnable here. The tensor x has shape (batch=32, seq=100, feature=512). What is the bug?
+  code: |
+    mha = torch.nn.MultiheadAttention(embed_dim=512, num_heads=8)
+    x = torch.randn(32, 100, 512)
+    y, w = mha(x, x, x)
+  options:
+  - embed_dim must equal num_heads
+  - MultiheadAttention needs query, key and value to be different tensors
+  - There is no bug
+  - batch_first defaults to False, so the module reads x as (seq=32, batch=100, feature) and attends across the batch instead of the sequence; pass batch_first=True
+  answer: 3
+  explanation: The PyTorch docs give batch_first=False as the default, meaning (seq, batch, feature). The code runs without error because the shapes still fit, which makes this bug easy to miss.
+  whyWrong:
+    "0": embed_dim must be divisible by num_heads, not equal to it; 512 / 8 = 64.
+    "1": Passing the same tensor three times is exactly how self-attention is called.
+    "2": The axes are misread, so the model mixes information between unrelated examples.
+- id: spot-bug-mask-convention
+  kind: spot-bug
+  question: This PyTorch code is NOT runnable here. pad is a boolean tensor where True marks padding tokens. What is wrong?
+  code: |
+    pad = (tokens == PAD_ID)                         # True = padding
+    mask = pad[:, None, None, :]                     # broadcast to (B, 1, 1, S)
+    out = F.scaled_dot_product_attention(q, k, v, attn_mask=mask)
+  options:
+  - For scaled_dot_product_attention a boolean True means the element takes part in attention, so this mask lets queries attend ONLY to padding; pass ~pad instead
+  - attn_mask must be a float tensor
+  - The mask should have the shape of q
+  - There is no bug
+  answer: 0
+  explanation: The SDPA docs say a True value in a boolean mask means the element should take part in attention, the inverse of nn.MultiheadAttention's key_padding_mask, where True means ignore. Mixing up the two conventions is a classic transformer bug.
+  whyWrong:
+    "1": SDPA accepts boolean masks as well as float masks.
+    "2": The mask must broadcast to (..., L, S); (B, 1, 1, S) does.
+    "3": The convention is inverted, so real tokens are masked and padding is attended.

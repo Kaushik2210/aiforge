@@ -1,0 +1,111 @@
+- title: "Attention Is All You Need (Vaswani et al., 2017)"
+  url: "https://arxiv.org/abs/1706.03762"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Full text (HTML v7): equation 1 for scaled dot-product attention and the footnote on dot-product variance d_k, masking illegal connections with -inf inside the softmax, multi-head attention (h = 8, d_k = d_v = 64, cost similar to one full-width head), the three uses of attention including encoder-decoder attention, the FFN with d_ff = 2048, post-LN LayerNorm(x + Sublayer(x)), embeddings scaled by sqrt(d_model), sinusoidal encodings and the learned-embedding ablation (Table 3 row E), Table 1 complexities, Adam with betas 0.9 and 0.98 and 4000 warmup steps, and the Table 3 head ablation."
+
+- title: "Neural Machine Translation by Jointly Learning to Align and Translate (Bahdanau, Cho and Bengio)"
+  url: "https://arxiv.org/abs/1409.0473"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: the fixed-length vector conjectured to be a bottleneck in encoder-decoder translation, and the proposal to let the model soft-search the source for relevant parts, giving soft alignments."
+
+- title: "Layer Normalization (Ba, Kiros and Hinton)"
+  url: "https://arxiv.org/abs/1607.06450"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: statistics computed over the summed inputs of one layer on a single training case, per-neuron gain and bias, the same computation at training and test time, and suitability for recurrent networks."
+
+- title: "On Layer Normalization in the Transformer Architecture (Xiong et al., ICML 2020)"
+  url: "https://arxiv.org/abs/2002.04745"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: post-LN has large expected gradients near the output at initialisation (mean field theory), which is why warmup is needed; pre-LN has well-behaved gradients and trains without warmup with less time and tuning."
+
+- title: "RoFormer: Enhanced Transformer with Rotary Position Embedding (Su et al.)"
+  url: "https://arxiv.org/abs/2104.09864"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: RoPE encodes absolute position with a rotation matrix while giving the attention score an explicit relative-position dependency; claimed properties include flexible sequence length and decaying dependence with distance."
+
+- title: "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness (Dao et al., 2022)"
+  url: "https://arxiv.org/abs/2205.14135"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: quadratic time and memory of attention, IO-awareness between GPU HBM and on-chip SRAM, tiling to reduce HBM accesses, exact (not approximate) attention, and the reported speedups (15% on BERT-large, 3x on GPT-2 at 1K, 2.4x on long-range arena)."
+
+- title: "Fast Transformer Decoding: One Write-Head is All You Need (Shazeer, 2019)"
+  url: "https://arxiv.org/abs/1911.02150"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: incremental decoding is slow because of the memory bandwidth of reloading keys and values; multi-query attention shares keys and values across heads, decoding much faster with minor quality loss."
+
+- title: "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints (Ainslie et al., EMNLP 2023)"
+  url: "https://arxiv.org/abs/2305.13245"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: grouped-query attention with an intermediate number of key-value heads, quality close to multi-head attention at speed comparable to MQA, and uptraining existing checkpoints with 5% of the original pre-training compute."
+
+- title: "Longformer: The Long-Document Transformer (Beltagy, Peters and Cohan)"
+  url: "https://arxiv.org/abs/2004.05150"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: attention that scales linearly with sequence length by combining local windowed attention with task-motivated global attention, as a drop-in replacement for self-attention."
+
+- title: "Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention (Katharopoulos et al., ICML 2020)"
+  url: "https://arxiv.org/abs/2006.16236"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: self-attention written as a linear dot product of kernel feature maps, using associativity to go from O(N^2) to O(N), and the connection to recurrent networks."
+
+- title: "Mamba: Linear-Time Sequence Modeling with Selective State Spaces (Gu and Dao, 2023)"
+  url: "https://arxiv.org/abs/2312.00752"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: selective state-space layers whose parameters depend on the input, an architecture without attention or MLP blocks, the claimed linear scaling, about 5x inference throughput and Mamba-3B matching transformers twice its size."
+
+- title: "PyTorch docs: torch.nn.functional.scaled_dot_product_attention"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The 2.16 signature, default scale 1/sqrt(E), boolean mask True meaning take part in attention (the inverse of MultiheadAttention), float masks added to the scores, is_causal and the error when both it and attn_mask are set, the reference implementation filling -inf, dropout always applied, the experimental enable_gqa flag, the fused backends and the beta warning."
+
+- title: "PyTorch docs: torch.nn.MultiheadAttention"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.MultiheadAttention.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The 2.16 constructor and forward signatures, batch_first=False by default (seq, batch, feature), embed_dim split across num_heads, key_padding_mask and attn_mask where True means ignored, need_weights and average_attn_weights defaults, and the use of the optimised SDPA path."
+
+- title: "PyTorch docs: torch.nn.LayerNorm"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The 2.16 signature (eps 1e-5, elementwise_affine and bias True), the formula with eps inside the square root, the biased variance equivalent to torch.var(input, correction=0), normalisation over the last D dimensions, and weights initialised to ones and biases to zeros."
+
+- title: "Dive into Deep Learning, chapter 10: Attention"
+  url: "https://d2l.ai/chapter_attention-mechanisms-and-transformers/index.html"
+  type: book
+  primary: false
+  verifiedOn: 2026-12-24
+  readFor: "The chapter's section list (10.1 to 10.8); section 10.2 on the 1/sqrt(d) factor as an inverse temperature and its masked softmax (finite dtype minimum instead of -inf, zeroing fully masked rows; read partly through a summary); section 10.4 on sinusoidal encodings as rotations and the motivation for RoPE; section 10.6 on windowed and linear attention (title only)."
+
+- title: "The Annotated Transformer (Harvard NLP; v2022 by Huang, Subramanian, Sum, Almubarak and Biderman, original by Rush)"
+  url: "https://nlp.seas.harvard.edu/annotated-transformer/"
+  type: blog
+  primary: false
+  verifiedOn: 2026-12-24
+  readFor: "Secondary reference: a line-by-line PyTorch implementation of the paper. Its SublayerConnection puts the norm first for code simplicity (x + dropout(sublayer(norm(x)))), subsequent_mask uses triu with diagonal=1, and attention fills masked scores with -1e9."
