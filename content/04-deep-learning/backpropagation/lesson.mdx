@@ -431,7 +431,8 @@ If one batch produces a huge gradient, one step can throw the weights far away.
 above a limit. In PyTorch, `torch.nn.utils.clip_grad_norm_(parameters, max_norm)`
 does this in place and returns the total norm, which is also a handy number to log.
 The docs say the norm is computed over all gradients together, as if they were one
-long vector.
+long vector. You implement it yourself, with the exact epsilon, in the
+[optimizers quest](/quests/optimizers/).
 
 ### Mixed precision and loss scaling, at a glance
 

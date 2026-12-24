@@ -154,9 +154,11 @@ works for both tiny and huge gradients.
 - **Optimizers.** Momentum smooths the zig-zag. Adam adapts a step size per
   parameter from running estimates of the gradient's first and second moments.
   AdamW applies weight decay separately from the gradient step, which matters
-  because L2 regularisation and weight decay differ under Adam.
+  because L2 regularisation and weight decay differ under Adam. The Realm 4 quest
+  [Optimizers: momentum, Adam, AdamW](/quests/optimizers/) builds all three.
 - **Gradient clipping.** Cap the gradient norm to survive occasional huge
-  gradients.
+  gradients. Schedules and clipping are built by hand in the
+  [optimizers quest](/quests/optimizers/).
 - **Failure at 3 a.m.** Loss is `NaN` after hours of training: check for a
   divergent learning rate, `log(0)`, or an overflow in softmax. Loss is flat
   from step one: check that gradients are non-zero and that parameters are

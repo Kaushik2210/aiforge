@@ -324,7 +324,7 @@ print(round(w - lr * (g + wd * w), 6), round((1 - lr * wd) * w - lr * g, 6))   #
 
 The two forms are the same for plain SGD. D2L notes that for adaptive optimisers
 such as Adam they are **not** the same, which is why AdamW exists; the next
-quest, *Optimizers: momentum, Adam, AdamW*, picks this up.
+quest, [Optimizers: momentum, Adam, AdamW](/quests/optimizers/), picks this up.
 
 ### Regulariser 2: dropout
 
@@ -598,7 +598,7 @@ with MLPs on wall-clock training cost in independent studies.
 memorise random labels (D2L discusses this) still generalise on real data? When
 is depth worth more than width? D2L cites Telgarsky (2016) for an example where a
 deep, narrow network needs far fewer units than a single wide layer. The next
-quests on optimisers and on attention and transformers build directly on the
+quests on [optimisers](/quests/optimizers/) and on attention and transformers build directly on the
 library and loop you write here.
 
 ---
