@@ -1,0 +1,160 @@
+- title: "Adam: A Method for Stochastic Optimization (Kingma and Ba)"
+  url: "https://arxiv.org/abs/1412.6980"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Algorithm 1 (moment estimates starting at zero, t increased before the update, bias correction, eps added after the square root), the defaults lr 0.001, betas 0.9 and 0.999, eps 1e-8, the step size being roughly bounded by lr, invariance to gradient rescaling, and the motivation from AdaGrad and RMSProp."
+
+- title: "Decoupled Weight Decay Regularization (Loshchilov and Hutter)"
+  url: "https://arxiv.org/abs/1711.05101"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Why L2 regularisation and weight decay are equivalent for SGD (with a rescaled coefficient) but not for adaptive methods, how L2 inside Adam decays weights with large past gradients less, the AdamW algorithm, and the observation that Adam still benefits from cosine annealing."
+
+- title: "PyTorch docs: torch.optim.SGD"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.optim.SGD.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The SGD signature and defaults in PyTorch 2.16, the pseudocode (weight decay added to the gradient, momentum buffer set to the gradient on the first step, Nesterov using the updated buffer), Nesterov needing non-zero momentum, and the note that the momentum form differs from Sutskever et al."
+
+- title: "PyTorch docs: torch.optim.Adam"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.optim.Adam.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The Adam signature (weight_decay as an L2 penalty, default 0, amsgrad flag, decoupled_weight_decay option) and the pseudocode with bias correction."
+
+- title: "PyTorch docs: torch.optim.AdamW"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.optim.AdamW.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The AdamW signature (weight_decay default 0.01) and the pseudocode that shrinks the parameter by 1 - lr * weight_decay before the Adam update on the raw gradient."
+
+- title: "PyTorch docs: torch.optim overview"
+  url: "https://docs.pytorch.org/docs/stable/optim.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Per-parameter options with param groups (the example that gives biases weight_decay 0), the zero_grad, backward, step loop, stepping the scheduler after the optimizer since 1.1.0, chaining schedulers, state_dict saving and loading, and the list of available algorithms."
+
+- title: "PyTorch docs: CosineAnnealingLR, StepLR and LambdaLR"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The cosine annealing closed form with eta_min and T_max (no restarts, pointing to SGDR for those), and on the sibling StepLR and LambdaLR pages the step decay rule with its 0.05, 0.005, 0.0005 example and the multiplicative lambda form."
+
+- title: "PyTorch docs: torch.nn.utils.clip_grad_norm_ and clip_grads_with_norm_"
+  url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.utils.clip_grad_norm_.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Clipping by one total norm over all gradients, in place, returning the total norm; and from clip_grads_with_norm_ the coefficient max_norm / (total_norm + 1e-6) clamped to at most 1."
+
+- title: "PyTorch docs: Automatic Mixed Precision examples"
+  url: "https://docs.pytorch.org/docs/stable/notes/amp_examples.html"
+  type: docs
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Unscaling gradients with scaler.unscale_ before clipping, then scaler.step and scaler.update, and that unscale_ is called at most once per optimizer step."
+
+- title: "Dive into Deep Learning: Momentum"
+  url: "https://d2l.ai/chapter_optimization/momentum.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Polyak's heavy ball in the same form as PyTorch, the effective step lr / (1 - beta), damping of alternating gradients, the memory window of about 1 / (1 - beta) steps, and that a matched effective step gives a similar noise ball."
+
+- title: "Dive into Deep Learning: Adam (and AdamW)"
+  url: "https://d2l.ai/chapter_optimization/adam.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "AdaGrad's decaying steps, RMSProp's oversized first step without bias correction, Adam's first step of size lr, beta2 values used in practice, decay exemptions for biases and normalisation gains, and optimizer state memory (about 16 bytes per parameter in fp32 with Adam)."
+
+- title: "Dive into Deep Learning: Learning-rate scheduling"
+  url: "https://d2l.ai/chapter_optimization/lr-scheduler.html"
+  type: book
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Linear warmup, cosine decay, step decay, stable-then-decay schedules, and why warmup helps Adam's first steps."
+
+- title: "Neural Networks for Machine Learning, lecture 6 slides (Hinton, with Srivastava and Swersky)"
+  url: "http://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Lecture 6e, where rmsprop is introduced as a running mean square of the gradient (0.9 and 0.1 weights) credited to unpublished work by Tieleman; the momentum method with a schedule from 0.5 to 0.9 or 0.99; and the Nesterov-style jump-then-correct form credited to Sutskever."
+
+- title: "On the importance of initialization and momentum in deep learning (Sutskever, Martens, Dahl, Hinton)"
+  url: "https://proceedings.mlr.press/v28/sutskever13.html"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: a well-designed initialisation plus a slowly increasing momentum schedule lets SGD train deep and recurrent networks to levels previously reached only with Hessian-free optimisation."
+
+- title: "Adaptive Subgradient Methods for Online Learning and Stochastic Optimization (Duchi, Hazan, Singer)"
+  url: "https://www.jmlr.org/papers/v12/duchi11a.html"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: AdaGrad adapts the step per coordinate using past gradients, aimed at rare but informative features."
+
+- title: "Accurate, Large Minibatch SGD: Training ImageNet in 1 Hour (Goyal et al.)"
+  url: "https://arxiv.org/abs/1706.02677"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "The linear scaling rule for learning rate and batch size, gradual warmup over the first 5 epochs (a constant warmup was not enough for large batches), and training with batches up to 8192."
+
+- title: "CS231n: Neural Networks Part 3 (parameter updates)"
+  url: "https://cs231n.github.io/neural-networks-3/"
+  type: course
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Momentum explained as friction with typical values 0.5 to 0.99, Nesterov's lookahead gradient, step, exponential and 1/t annealing, why full second-order methods are impractical for large networks, and Adagrad's per-parameter cache."
+
+- title: "SGDR: Stochastic Gradient Descent with Warm Restarts (Loshchilov and Hutter)"
+  url: "https://arxiv.org/abs/1608.03983"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: cosine annealing with periodic warm restarts and the reported CIFAR-10 and CIFAR-100 results."
+
+- title: "On the Convergence of Adam and Beyond (Reddi, Kale, Kumar)"
+  url: "https://arxiv.org/abs/1904.09237"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: a simple convex example where Adam does not converge, traced to the exponential moving average, and the AMSGrad fix that gives the optimizer long-term memory of past gradients."
+
+- title: "Symbolic Discovery of Optimization Algorithms (Chen et al., Lion)"
+  url: "https://arxiv.org/abs/2302.06675"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: Lion, found by program search, keeps only momentum and uses the sign of the update, needs a smaller learning rate than Adam, and the reported vision and language results."
+
+- title: "The Road Less Scheduled (Defazio et al., Schedule-Free)"
+  url: "https://arxiv.org/abs/2405.15682"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: an approach that needs no stopping time in advance by unifying scheduling and iterate averaging, with no extra hyperparameters, and its AlgoPerf 2024 self-tuning result."
+
+- title: "Shampoo: Preconditioned Stochastic Tensor Optimization (Gupta, Koren, Singer)"
+  url: "https://arxiv.org/abs/1802.09568"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: one preconditioner per tensor dimension instead of a full matrix, with per-step runtime reported as comparable to SGD, AdaGrad and Adam."
+
+- title: "Muon is Scalable for LLM Training (Liu et al.)"
+  url: "https://arxiv.org/abs/2502.16982"
+  type: paper
+  primary: true
+  verifiedOn: 2026-12-24
+  readFor: "Abstract only: adding weight decay and a per-parameter update scale lets Muon scale up, with about twice the compute efficiency of AdamW reported and the Moonlight mixture-of-experts models trained with it."

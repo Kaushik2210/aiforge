@@ -1,0 +1,24 @@
+id: optimizers-boss
+passMark: 0.8
+timeLimitSeconds: 1800
+quizItems:
+  - why-sgd-zigzags
+  - momentum-effect
+  - adam-bias-correction
+  - l2-vs-decoupled
+  - scheduler-order
+  - clip-global-norm
+  - predict-momentum-steps
+  - predict-adam-first-step
+  - predict-adam-vs-adamw
+  - predict-cosine
+  - spot-bug-scheduler-before-step
+  - spot-bug-l2-in-adamw
+  - spot-bug-bias-correction-t0
+challenges:
+  - optimizer-steps
+  - lr-schedules
+interleaveFrom:
+  - gradient-descent
+  - neural-networks
+  - backpropagation

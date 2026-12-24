@@ -1,0 +1,43 @@
+- mistake: "Using Adam's weight_decay and believing it is AdamW."
+  why: "In torch.optim.Adam, weight_decay is an L2 penalty added to the gradient, which then passes through the adaptive scaling. Weights with large past gradients are decayed less, which is the behaviour Loshchilov and Hutter set out to fix."
+  detect: "Read the optimizer class name and its docs. If you want decoupled decay, use AdamW (or Adam with decoupled_weight_decay=True in recent PyTorch) and check the update rule shrinks the weight before the Adam step."
+
+- mistake: "Copying a weight decay value from SGD to AdamW (or from Adam's L2 to AdamW) unchanged."
+  why: "The same number means different things. In AdamW the decay per step is lr * wd * p; in Adam's L2 form it is normalised away; in SGD it is lr * wd * p but interacts with momentum. A value tuned for one is rarely right for another."
+  detect: "Treat weight decay as a hyperparameter to re-tune whenever you change optimizer or learning rate, and log the per-step shrink factor 1 - lr * wd."
+
+- mistake: "Stepping the scheduler before the optimizer."
+  why: "Since PyTorch 1.1.0 the scheduler is meant to run after optimizer.step(). The reverse order skips the first value of the schedule, which matters most for warmup."
+  detect: "Print optimizer.param_groups[0]['lr'] for the first few steps and compare it with the schedule you intended."
+
+- mistake: "Stepping a per-epoch scheduler every batch, or a per-batch scheduler every epoch."
+  why: "StepLR and CosineAnnealingLR count calls, not epochs. Calling a schedule designed for 90 epochs once per batch finishes it in a fraction of the first epoch."
+  detect: "Decide whether total (T_max) counts epochs or steps, write it next to the scheduler, and plot the learning rate over a dry run."
+
+- mistake: "Forgetting that the optimizer has state when resuming training."
+  why: "Loading only the model weights resets momentum buffers, Adam's m and v and the step counter. Adam then restarts with bias correction from t = 1 and a cold v, and the loss often jumps."
+  detect: "Save and load optimizer.state_dict() and scheduler.state_dict() along with the model; after resuming, the loss curve should continue smoothly."
+
+- mistake: "Clipping each tensor separately when you meant global norm clipping."
+  why: "Per-tensor clipping rescales parts of the update by different factors and changes its direction. clip_grad_norm_ uses one norm over all gradients."
+  detect: "Compare the direction of the update before and after clipping: with global norm clipping they are parallel."
+
+- mistake: "Clipping gradients before unscaling them under mixed precision."
+  why: "With a GradScaler the gradients are multiplied by a large scale factor. Clipping them before unscale_ compares the wrong numbers with max_norm."
+  detect: "Follow the AMP recipe: scaler.scale(loss).backward(), scaler.unscale_(optimizer), clip_grad_norm_, scaler.step(optimizer), scaler.update()."
+
+- mistake: "Decaying biases and normalisation gains along with the weight matrices."
+  why: "Weight decay pulls parameters towards zero. That is a sensible prior for weight matrices but often not for biases or LayerNorm and BatchNorm gains, which recipes commonly exclude. Including them is not always fatal, but it is a frequent silent difference between your run and a published one."
+  detect: "Print the param groups with their weight_decay values and the names of the parameters in each."
+
+- mistake: "Using a huge learning rate from step 0 with Adam and no warmup."
+  why: "Adam's first steps move every coordinate by about lr, whatever the gradient scale, and v is still a poor estimate. With a large lr this can push the model into a bad region early."
+  detect: "If the loss spikes in the first few hundred steps, add a short linear warmup and compare."
+
+- mistake: "Putting eps inside the square root, or starting the Adam step counter at 0."
+  why: "Both change the numbers and make your hand-written optimizer disagree with the reference. Starting t at 0 divides by zero on the first bias correction."
+  detect: "Test your implementation against a reference for several steps, including the first, with tiny and huge gradients."
+
+- mistake: "Blaming the optimizer for a bug elsewhere."
+  why: "Swapping SGD for Adam (or the reverse) rarely fixes a wrong loss, a missing zero_grad or bad data. It just changes how the bug shows up."
+  detect: "Overfit one small batch first. If plain SGD with a small learning rate cannot do that, the problem is not the optimizer."

@@ -1,0 +1,39 @@
+- question: "Explain what momentum does and why it helps plain SGD."
+  modelAnswer: "Momentum keeps a running sum of past gradients, buffer = mu * buffer + g, and steps along the buffer instead of the raw gradient. Where gradients agree, such as along the floor of a narrow valley, the steps add up to about lr / (1 - mu), so progress is faster. Where gradients flip sign, across the valley walls, they partly cancel, which damps the zigzag. It also averages out some mini-batch noise. In PyTorch the buffer is the gradient itself on the first step."
+  followUps: ["What changes with Nesterov momentum?", "How does PyTorch's form differ from Sutskever et al.'s?"]
+
+- question: "Write out the Adam update and explain each piece."
+  modelAnswer: "With gradient g at step t (starting at 1): m = beta1 m + (1 - beta1) g is a running mean of the gradient; v = beta2 v + (1 - beta2) g^2 is a running mean of its square; m_hat and v_hat divide by 1 - beta^t to remove the bias from starting at zero; the update is p -= lr m_hat / (sqrt(v_hat) + eps). The division gives each parameter its own step size, roughly bounded by lr and invariant to rescaling the gradient. Defaults are lr 0.001, betas 0.9 and 0.999, eps 1e-8."
+  followUps: ["What happens on the first step without bias correction?", "Why is eps outside the square root?"]
+
+- question: "What is the difference between Adam with weight decay and AdamW?"
+  modelAnswer: "In PyTorch's Adam, weight_decay adds wd * p to the gradient, an L2 penalty. That term then goes into m and v and is divided by sqrt(v_hat), so parameters with large past gradients get decayed less. AdamW decouples the two: it first multiplies the weights by 1 - lr * wd, then runs Adam on the raw gradient. Loshchilov and Hutter showed L2 and weight decay are equivalent for SGD but not for adaptive methods, and that the decoupled version generalises better in their experiments."
+  followUps: ["Would you re-tune weight decay when switching from Adam to AdamW?", "Why is AdamW's default weight decay 0.01 and Adam's 0?"]
+
+- question: "Adam or SGD with momentum: how do you choose?"
+  modelAnswer: "There is no universal winner. Adam and AdamW are robust defaults that need less learning-rate tuning and are standard for transformers and many other models. Well-tuned SGD with momentum is still competitive in some settings, notably many image-classification recipes, and uses less memory because it keeps one buffer instead of two. I would start from the optimizer and schedule used by a strong published recipe for the same kind of model and data, then tune the learning rate first."
+  followUps: ["How much memory does each optimizer's state need?", "Which hyperparameter would you tune first?"]
+
+- question: "Why do learning-rate schedules matter, and which would you use by default?"
+  modelAnswer: "A fixed learning rate either moves slowly or keeps bouncing in a noise ball around the minimum. Decaying it lets training settle. A common default is a short linear warmup followed by cosine decay to a small minimum, because it is smooth and needs only the total length. Step decay is simple and interpretable. Warmup protects the first steps, when the weights are random and Adam's statistics are still poor. In PyTorch the scheduler is stepped after the optimizer."
+  followUps: ["What problem does warmup solve in large-batch training?", "What do warm restarts (SGDR) add?"]
+
+- question: "What is gradient clipping by global norm, and when do you need it?"
+  modelAnswer: "You compute one L2 norm over all gradients together; if it exceeds max_norm, every gradient is multiplied by max_norm / (norm + 1e-6), so the update keeps its direction but has bounded size. Small gradients are left alone. It protects against rare huge gradients, common in recurrent networks and in large transformer training, that would otherwise throw the weights far away in one step. clip_grad_norm_ returns the original norm, which is worth logging."
+  followUps: ["How does it differ from clipping by value?", "Where does it go in an AMP training loop?"]
+
+- question: "You resume a training run from a checkpoint and the loss jumps. What do you check?"
+  modelAnswer: "First whether the optimizer and scheduler states were saved and loaded, not just the model. Without them, momentum and Adam's m and v start from zero, the step counter restarts so bias correction and warmup run again, and the learning rate may be back at its initial value. I would also check the data loader position and random seeds, and that parameter groups were rebuilt in the same order so the saved state matches."
+  followUps: ["What does an Adam state_dict contain?", "Why does parameter order matter when loading optimizer state?"]
+
+- question: "How much memory does the optimizer need for a model with N parameters?"
+  modelAnswer: "Plain SGD needs no extra state. SGD with momentum stores one buffer, N numbers. Adam and AdamW store two, m and v, so 2N numbers. In fp32 that is 8 bytes per parameter for Adam, on top of 4 for the weights and 4 for the gradients, about 16 bytes per parameter overall before activations. D2L gives the example that a billion parameters need about 8 GB for Adam's state alone. That is why memory-saving optimizers and sharded optimizer state exist."
+  followUps: ["How do sharding approaches reduce this?", "Which optimizers try to keep less state?"]
+
+- question: "What are parameter groups in torch.optim and why would you use them?"
+  modelAnswer: "Instead of one iterable of parameters you can pass a list of dicts, each with a 'params' key and its own options such as lr or weight_decay; options not given use the defaults. A common use is to put biases and normalisation parameters in a group with weight_decay 0, and the weight matrices in a group with decay. Another is a smaller learning rate for a pretrained backbone than for a new head. Schedulers scale each group's learning rate."
+  followUps: ["How would you pick which parameters go into the no-decay group?", "What happens to a group's lr when a scheduler steps?"]
+
+- question: "Name one recent optimizer idea beyond AdamW and what it claims."
+  modelAnswer: "Lion, found by program search (Chen et al. 2023), keeps only a momentum buffer and steps by its sign, so it needs less memory than Adam and a smaller learning rate; the authors report gains on vision and language tasks. Schedule-Free optimization (Defazio et al. 2024) removes the need to choose the stopping time in advance by combining scheduling with iterate averaging. For Muon, Liu et al. 2025 report that adding weight decay and a per-parameter update scale made it scale to large models, with about twice the compute efficiency of AdamW in their runs. All are newer and less battle-tested than AdamW, so I would treat the claims as promising, not settled."
+  followUps: ["What would you measure before switching a production run to a new optimizer?", "Why are claims from optimizer papers hard to compare?"]

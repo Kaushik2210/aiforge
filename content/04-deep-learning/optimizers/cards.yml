@@ -1,0 +1,32 @@
+- { id: c-optimizer-job, front: "What does an optimizer do, in one sentence?", back: "It turns the gradient (and its own stored history) into the actual change applied to each parameter on every step." }
+- { id: c-ill-conditioning, front: "Why does plain SGD crawl in a long, narrow valley?", back: "One learning rate serves every direction: the steep walls cap it for stability, so the flat direction along the floor moves slowly and the path zigzags." }
+- { id: c-sgd-noise, front: "What does mini-batch noise do to plain SGD near a minimum?", back: "With a fixed learning rate it keeps bouncing in a noise ball around the minimum instead of settling; decaying the rate shrinks the ball." }
+- { id: c-heavy-ball, front: "Heavy-ball momentum (PyTorch form)?", back: "buffer = mu * buffer + g, then p = p - lr * buffer. The buffer is set to g itself on the first step." }
+- { id: c-effective-lr, front: "Effective step size of momentum on a steady gradient?", back: "About lr / (1 - mu): ten times the plain step for mu = 0.9. Alternating gradients partly cancel instead." }
+- { id: c-mu-window, front: "How far back does momentum remember?", back: "Roughly 1 / (1 - mu) steps: about 10 steps for mu = 0.9 and 100 for mu = 0.99." }
+- { id: c-pytorch-vs-sutskever, front: "PyTorch momentum vs Sutskever et al.?", back: "PyTorch: v = mu v + g, p -= lr v. Sutskever: v = mu v + lr g, p -= v. Same path at a constant rate; they differ when the rate changes." }
+- { id: c-nesterov, front: "What does Nesterov momentum change?", back: "It looks ahead: in PyTorch form the step is g + mu * buffer, using the freshly updated buffer, instead of the buffer alone." }
+- { id: c-nesterov-needs-momentum, front: "Can you turn on nesterov with momentum 0 in PyTorch?", back: "No. The docs say Nesterov applies only when momentum is non-zero; the constructor raises an error." }
+- { id: c-adagrad, front: "AdaGrad in one line?", back: "Divide each coordinate's step by the square root of the SUM of its past squared gradients, so rare features keep large steps and the step decays over time." }
+- { id: c-rmsprop, front: "RMSProp in one line, and where it comes from?", back: "Divide by the root of a running AVERAGE of squared gradients (not a sum). From Hinton's Coursera lecture 6e, credited to Tieleman, unpublished." }
+- { id: c-adam-update, front: "Adam update for one parameter?", back: "m = b1 m + (1-b1) g; v = b2 v + (1-b2) g^2; m_hat = m/(1-b1^t); v_hat = v/(1-b2^t); p -= lr m_hat / (sqrt(v_hat) + eps)." }
+- { id: c-adam-defaults, front: "Adam defaults in the paper and in PyTorch?", back: "lr 0.001, betas (0.9, 0.999), eps 1e-8. PyTorch Adam weight_decay defaults to 0; AdamW's to 0.01." }
+- { id: c-bias-correction, front: "Why bias correction?", back: "m and v start at zero, so early averages are too small by the factor (1 - beta^t). Dividing by it removes the bias; the counter t starts at 1." }
+- { id: c-adam-first-step, front: "How big is Adam's first step?", back: "About lr in every coordinate, whatever the gradient's scale: m_hat / sqrt(v_hat) is g / |g| at t = 1." }
+- { id: c-eps-placement, front: "Where does eps go in Adam?", back: "Outside the square root: sqrt(v_hat) + eps. It only matters when sqrt(v_hat) is tiny." }
+- { id: c-scale-invariance, front: "What happens to Adam if every gradient is multiplied by 100?", back: "Nothing much: m_hat and sqrt(v_hat) both scale by 100 and cancel. Plain SGD would take steps 100 times bigger." }
+- { id: c-l2-vs-wd, front: "L2 penalty vs weight decay?", back: "L2 adds wd * p to the gradient; weight decay shrinks p directly. Same thing for plain SGD (up to rescaling), not for adaptive optimizers." }
+- { id: c-adamw, front: "AdamW update in PyTorch?", back: "First p = p * (1 - lr * wd), then the normal Adam update with the raw gradient. The decay never enters m or v." }
+- { id: c-why-adamw, front: "Why does L2 inside Adam regularise unevenly?", back: "The L2 gradient is divided by sqrt(v_hat), so weights with large past gradients are decayed less (Loshchilov and Hutter)." }
+- { id: c-no-decay-groups, front: "Which parameters often skip weight decay?", back: "Biases and normalisation gains (sometimes embeddings too) are commonly put in a param group with weight_decay 0. It is common practice, not a law." }
+- { id: c-step-lr, front: "StepLR in one formula?", back: "lr = base_lr * gamma ** (epoch // step_size): the rate drops by gamma every step_size epochs." }
+- { id: c-cosine, front: "Cosine annealing formula?", back: "lr = min + 0.5 (base - min)(1 + cos(pi t / T)): base at t = 0, halfway at T/2, min at T." }
+- { id: c-sgdr, front: "What does SGDR add to cosine annealing?", back: "Warm restarts: the rate jumps back up and the cosine starts again, often with longer cycles each time (Loshchilov and Hutter 2016)." }
+- { id: c-warmup, front: "Why warm up the learning rate?", back: "Early updates from random weights can be large and harmful; a short linear ramp (Goyal et al. used 5 epochs) lets training settle before full speed." }
+- { id: c-scheduler-order, front: "optimizer.step() or scheduler.step() first?", back: "optimizer.step() first, then scheduler.step(). The reverse order skips the first value of the schedule (since PyTorch 1.1.0)." }
+- { id: c-clip-norm, front: "What does clip_grad_norm_ compute?", back: "One total norm over all gradients; if it exceeds max_norm every gradient is scaled by max_norm / (total + 1e-6). It returns the original norm." }
+- { id: c-clip-never-up, front: "Does clipping by norm ever make gradients bigger?", back: "No. The coefficient is clamped to at most 1, so small gradients are left alone." }
+- { id: c-state-memory, front: "Optimizer state memory per parameter?", back: "SGD: none. Momentum: one buffer. Adam/AdamW: two buffers (m and v), so in fp32 about 8 extra bytes per parameter." }
+- { id: c-zero-grad-none, front: "What does zero_grad(set_to_none=True) do?", back: "Sets grads to None instead of zero tensors (the default, lower memory). Optimizers skip parameters whose grad is None." }
+- { id: c-save-state, front: "What must a checkpoint contain to resume training exactly?", back: "Model state_dict, optimizer state_dict (momentum and Adam buffers, step counts) and scheduler state_dict, plus the epoch or step number." }
+- { id: c-amp-clip, front: "Clipping with mixed precision (GradScaler)?", back: "Call scaler.unscale_(optimizer) before clip_grad_norm_, then scaler.step(optimizer) and scaler.update()." }

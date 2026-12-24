@@ -1,0 +1,322 @@
+- id: why-sgd-zigzags
+  question: Plain gradient descent on a long, narrow valley (a badly conditioned loss) zigzags across the valley and crawls along it. Why?
+  options:
+  - The gradient points mostly across the steep walls, and a learning rate small enough to stay stable there is too small for the gentle direction along the floor
+  - The learning rate is too small in every direction, so raising it fixes both
+  - The gradient is computed wrongly when the valley is narrow
+  - Mini-batch noise is the only cause; full-batch descent never zigzags
+  answer: 0
+  explanation: One learning rate serves every direction. The steep direction caps it for stability, and the flat direction then moves slowly. That mismatch is what the condition number measures, and both momentum and per-parameter scaling are answers to it.
+  whyWrong:
+    "1": A bigger rate makes the steep direction overshoot and diverge before the flat direction speeds up enough.
+    "2": The gradient is correct; it simply points mostly across the valley rather than along it.
+    "3": Full-batch descent on an ill-conditioned quadratic zigzags too. Noise adds a separate problem on top.
+- id: momentum-effect
+  question: With momentum mu = 0.9 in the PyTorch form (buffer = mu * buffer + g, then p -= lr * buffer), what happens on a long stretch where the gradient stays the same?
+  options:
+  - The step stays at lr * g
+  - The step grows towards lr * g / (1 - mu), about ten times larger
+  - The step alternates in sign
+  - The step shrinks towards zero
+  answer: 1
+  explanation: A constant gradient makes the buffer a geometric series, g (1 + mu + mu^2 + ...), which tends to g / (1 - mu). With mu = 0.9 that is ten times the plain step. Gradients that flip sign partly cancel instead, which damps the zigzag.
+  whyWrong:
+    "0": That is plain SGD, or the very first momentum step only.
+    "2": Alternating signs come from oscillating gradients, which momentum damps.
+    "3": Momentum adds up agreeing gradients; it does not decay them.
+- id: pytorch-vs-sutskever
+  question: How does torch.optim.SGD's momentum differ from the form in Sutskever et al. (2013), according to the PyTorch docs?
+  options:
+  - PyTorch has no momentum buffer at all
+  - PyTorch uses dampening 0.1 by default
+  - PyTorch keeps v = mu * v + g and steps p -= lr * v, while Sutskever et al. fold the learning rate into the buffer, v = mu * v + lr * g, then p -= v
+  - The two are identical in every situation
+  answer: 2
+  explanation: The SGD docs state the difference explicitly. With a constant learning rate the two produce the same trajectory; they differ once the learning rate changes, because in PyTorch's form the new rate rescales the whole accumulated step at once.
+  whyWrong:
+    "0": PyTorch stores a momentum_buffer per parameter.
+    "1": dampening defaults to 0.
+    "3": They differ when a scheduler changes the learning rate during training.
+- id: adam-bias-correction
+  question: Why does Adam divide m by (1 - beta1 ** t) and v by (1 - beta2 ** t)?
+  options:
+  - To make the learning rate decay over time
+  - To keep the update from ever exceeding the gradient
+  - It is only needed when weight decay is on
+  - Because m and v start at zero, so early on they are biased towards zero; the division removes that bias
+  answer: 3
+  explanation: Kingma and Ba initialise both moment estimates at zero. The early exponential averages are then too small, by exactly the factor (1 - beta ** t). Without the correction for v, the first steps can be much larger than intended, especially when beta2 is close to 1.
+  whyWrong:
+    "0": The correction factors tend to 1 as t grows; the learning rate is unchanged.
+    "1": Adam's step is roughly bounded by the learning rate, not by the gradient.
+    "2": The bias comes from the zero start, not from weight decay.
+- id: adam-scale-invariant
+  question: You multiply every gradient by 1000 (say the loss was scaled by mistake). What happens to Adam's updates, ignoring eps?
+  options:
+  - They also grow by 1000
+  - They grow by sqrt(1000)
+  - They stay the same, because m-hat and sqrt(v-hat) both scale by 1000
+  - They shrink by 1000
+  answer: 2
+  explanation: Kingma and Ba point out that the update is invariant to rescaling the gradient. The ratio m-hat / sqrt(v-hat) cancels the constant. Plain SGD, in contrast, would take steps 1000 times larger.
+  whyWrong:
+    "0": That is what plain SGD would do.
+    "1": v scales by 1000 squared, so its square root scales by 1000, the same as m.
+    "3": The numerator and the denominator scale together.
+- id: l2-vs-decoupled
+  question: What is the key finding of Loshchilov and Hutter about weight decay in Adam?
+  options:
+  - Weight decay and an L2 penalty are the same for every optimizer
+  - Adding an L2 term to the gradient is not the same as weight decay for adaptive methods, because the term is rescaled per parameter; decoupling the decay from the gradient fixes this
+  - Weight decay should never be used with Adam
+  - AdamW removes the need for a learning-rate schedule
+  answer: 1
+  explanation: For plain SGD the two are equivalent with a rescaled coefficient. In Adam, the L2 gradient passes through the division by sqrt(v-hat), so weights with large past gradients are regularised less. AdamW shrinks the weights directly and keeps the decay out of m and v.
+  whyWrong:
+    "0": The paper shows they are equivalent for SGD only, not for adaptive methods.
+    "2": The paper recommends decoupled weight decay with Adam, not dropping it.
+    "3": The paper reports that Adam(W) still benefits from cosine annealing.
+- id: rmsprop-origin
+  question: Where was RMSProp first described?
+  options:
+  - In the original Adam paper
+  - In a 1964 paper by Polyak
+  - In Geoffrey Hinton's Coursera lecture slides (lecture 6e), credited there to unpublished work by Tijmen Tieleman
+  - In the PyTorch documentation
+  answer: 2
+  explanation: RMSProp has no paper of its own. The lecture slides introduce it as a mini-batch version of rprop that divides the gradient by a running root mean square of recent gradients.
+  whyWrong:
+    "0": Adam (2014) builds on RMSProp and cites it; it did not introduce it.
+    "1": Polyak's 1964 work is the heavy-ball momentum method.
+    "3": PyTorch implements RMSprop; it did not invent it.
+- id: scheduler-order
+  question: In a PyTorch training loop since version 1.1.0, in what order should you call optimizer.step() and scheduler.step()?
+  options:
+  - scheduler.step() first, then optimizer.step()
+  - Only one of them; the scheduler calls the optimizer itself
+  - The order never matters
+  - optimizer.step() first, then scheduler.step()
+  answer: 3
+  explanation: The torch.optim docs say the scheduler is applied after the optimizer update. Calling them the other way round skips the first value of the schedule.
+  whyWrong:
+    "0": That was the behaviour before 1.1.0; now it skips the first learning rate.
+    "1": They are separate objects; both calls are needed.
+    "2": The docs warn about exactly this ordering.
+- id: why-warmup
+  question: Which reason for learning-rate warmup is best supported by the sources in this quest?
+  options:
+  - Early updates can be harmful when the rate is large (Goyal et al. found a gradual ramp was needed for large-batch training), and Adam's first steps move every coordinate by about the learning rate
+  - Warmup is needed because Adam cannot start from random weights
+  - Warmup makes the final model smaller
+  - Warmup replaces the need for weight decay
+  answer: 0
+  explanation: Goyal et al. report that a gradual warmup over the first epochs let them train with very large batches, where a constant warmup was not enough. D2L notes that with Adam the first step moves each coordinate by about the learning rate, which is another reason to start small.
+  whyWrong:
+    "1": Adam starts from random weights all the time; warmup is a safety measure, not a requirement.
+    "2": Warmup changes the learning rate only, not the model size.
+    "3": Warmup and weight decay address different problems.
+- id: clip-global-norm
+  question: What does torch.nn.utils.clip_grad_norm_(params, max_norm) do?
+  options:
+  - Clips each gradient value into [-max_norm, max_norm]
+  - Computes one norm over all the gradients together and, if it is larger than max_norm, scales every gradient by the same factor; it returns the original total norm
+  - Rescales each parameter's gradient separately to norm max_norm
+  - Scales every gradient so the total norm is exactly max_norm, even when it was smaller
+  answer: 1
+  explanation: The norm is taken over all gradients as if they were one vector. The coefficient max_norm / (total + 1e-6) is clamped to at most 1, so small gradients are left alone and the direction of the full update is preserved.
+  whyWrong:
+    "0": That is clipping by value (clip_grad_value_), a different rule.
+    "2": Per-tensor clipping changes the direction of the overall update.
+    "3": The coefficient is clamped to 1; small gradients are never scaled up.
+- id: predict-momentum-steps
+  kind: predict-output
+  question: What does this plain Python print?
+  code: |
+    p, buf, lr, mu = 0.0, None, 0.1, 0.9
+    for g in [1.0, 1.0, 1.0]:
+        buf = g if buf is None else mu * buf + g
+        p = p - lr * buf
+        print(round(p, 3))
+  options:
+  - -0.1, -0.2, -0.3
+  - -0.01, -0.019, -0.0271
+  - -0.1, -0.29, -0.561
+  - -0.1, -0.19, -0.271
+  answer: 2
+  explanation: The buffer is 1, then 1.9, then 2.71. Each step subtracts 0.1 times the buffer, so p is -0.1, -0.29 and -0.561. The steps are growing towards ten times the plain step.
+  whyWrong:
+    "0": That is plain SGD with no momentum.
+    "1": That is ten times too small, as if the learning rate were applied twice.
+    "3": Those are the individual steps, lr times the buffer, not the running value of p.
+- id: predict-adam-first-step
+  kind: predict-output
+  question: Adam with lr 0.01 and default betas takes its first step from p = 0.0. What does this print for gradients 1000.0 and then 0.001 (each in a fresh optimizer)?
+  code: |
+    import math
+    lr, b1, b2, eps = 0.01, 0.9, 0.999, 1e-8
+    for g in [1000.0, 0.001]:
+        m = (1 - b1) * g
+        v = (1 - b2) * g * g
+        m_hat, v_hat = m / (1 - b1), v / (1 - b2)
+        print(round(0.0 - lr * m_hat / (math.sqrt(v_hat) + eps), 4))
+  options:
+  - -10.0 then -0.00001
+  - -0.0316 then -0.0316
+  - -0.001 then -0.001
+  - -0.01 then -0.01
+  answer: 3
+  explanation: After bias correction, m-hat equals g and sqrt(v-hat) equals |g| on the first step, so the step is lr times the sign of g, whatever its size. eps only matters when |g| is tiny compared with 1e-8.
+  whyWrong:
+    "0": That is plain SGD, lr times g.
+    "1": That is the first step with no bias correction at all, which is about 3.16 times too large here.
+    "2": Bias correction does not shrink the step below lr.
+- id: predict-buffer-limit
+  kind: predict-output
+  question: What does this print?
+  code: |
+    buf = None
+    for _ in range(200):
+        buf = 1.0 if buf is None else 0.9 * buf + 1.0
+    print(round(buf, 2))
+  options:
+  - "10.0"
+  - "1.0"
+  - "1.9"
+  - "200.0"
+  answer: 0
+  explanation: The buffer tends to 1 / (1 - 0.9) = 10. After 200 steps it is within rounding of the limit. This is the "effective learning rate is lr / (1 - mu)" rule in action.
+  whyWrong:
+    "1": That is only the first step.
+    "2": That is the second step.
+    "3": The old buffer is multiplied by 0.9 each step, so it does not grow without bound.
+- id: predict-adam-vs-adamw
+  kind: predict-output
+  question: Same parameter, same weight decay, zero data gradient, one step each. What does this print?
+  code: |
+    import math
+    b1, b2 = 0.9, 0.999
+    p, lr, wd = 10.0, 0.1, 0.01
+    g = 0.0 + wd * p                      # Adam: L2 term in the gradient
+    m, v = (1 - b1) * g, (1 - b2) * g * g
+    adam = p - lr * (m / (1 - b1)) / (math.sqrt(v / (1 - b2)) + 1e-8)
+    adamw = p * (1 - lr * wd)             # AdamW: decay first, raw gradient is zero
+    print(round(adam, 4), round(adamw, 4))
+  options:
+  - 9.99 9.99
+  - 9.9 9.99
+  - 10.0 9.99
+  - 9.9 9.9
+  answer: 1
+  explanation: In Adam the tiny L2 gradient is normalised by its own size, so the first step is a full lr (0.1) towards zero. AdamW shrinks the weight by the factor 1 - lr * wd = 0.999, a step of 0.01. The same weight_decay number means very different things in the two optimizers.
+  whyWrong:
+    "0": Adam's normalisation turns the small L2 gradient into a full-size step.
+    "2": Adam does move, because the L2 term makes the gradient non-zero.
+    "3": AdamW's decay is lr * wd * p, not a normalised step.
+- id: predict-cosine
+  kind: predict-output
+  question: What does this print?
+  code: |
+    import math
+    def cosine_lr(base, t, total, min_lr=0.0):
+        if t >= total:
+            return min_lr
+        return min_lr + 0.5 * (base - min_lr) * (1 + math.cos(math.pi * t / total))
+    print([round(cosine_lr(0.1, t, 4), 4) for t in range(6)])
+  options:
+  - '[0.1, 0.075, 0.05, 0.025, 0.0, 0.0]'
+  - '[0.1, 0.0854, 0.05, 0.0146, 0.0, 0.0146]'
+  - '[0.1, 0.0854, 0.05, 0.0146, 0.0, 0.0]'
+  - '[0.0, 0.0146, 0.05, 0.0854, 0.1, 0.1]'
+  answer: 2
+  explanation: Cosine annealing starts at the base rate, passes the midpoint at t = total / 2, and reaches min_lr at t = total. The clamp keeps it at min_lr afterwards. It falls slowly at first, faster in the middle and slowly again at the end.
+  whyWrong:
+    "0": That is linear decay.
+    "1": Without the clamp the cosine would climb back up after total; this code clamps.
+    "3": That is the curve reversed.
+- id: spot-bug-scheduler-before-step
+  kind: spot-bug
+  question: This PyTorch loop is NOT runnable here. What is the bug?
+  code: |
+    for epoch in range(epochs):
+        for x, y in loader:
+            scheduler.step()
+            optimizer.zero_grad()
+            loss = loss_fn(model(x), y)
+            loss.backward()
+            optimizer.step()
+  options:
+  - zero_grad must come after backward
+  - backward must be called on the model, not the loss
+  - There is no bug
+  - The scheduler is stepped before the optimizer, so the first value of the schedule is skipped; call scheduler.step() after optimizer.step()
+  answer: 3
+  explanation: Since PyTorch 1.1.0 the scheduler is meant to be applied after the optimizer update. Stepping it first shifts the whole schedule by one, so warmup in particular never uses its first value.
+  whyWrong:
+    "0": zero_grad before backward is correct; after backward would erase the gradients you need.
+    "1": loss.backward() is the right call.
+    "2": The order of scheduler.step() and optimizer.step() is wrong.
+- id: spot-bug-l2-in-adamw
+  kind: spot-bug
+  question: Someone writes AdamW for one parameter like this. What is wrong?
+  code: |
+    g = grad + wd * p                  # add decay to the gradient
+    m = b1 * m + (1 - b1) * g
+    v = b2 * v + (1 - b2) * g * g
+    m_hat, v_hat = m / (1 - b1 ** t), v / (1 - b2 ** t)
+    p = p - lr * m_hat / (math.sqrt(v_hat) + eps)
+  options:
+  - This is Adam with an L2 penalty, not AdamW; AdamW shrinks p by (1 - lr * wd) and feeds the raw gradient to m and v
+  - The bias correction should use t - 1
+  - eps should be inside the square root
+  - v should store the gradient, not its square
+  answer: 0
+  explanation: Putting the decay into g sends it through the adaptive scaling, which is exactly what decoupled weight decay avoids. The PyTorch AdamW pseudocode decays the parameter first and then runs the Adam update on the raw gradient.
+  whyWrong:
+    "1": t starts at 1 for the first step, so 1 - b ** t is right.
+    "2": Adam and AdamW add eps after the square root.
+    "3": v is the running mean of the squared gradient.
+- id: spot-bug-bias-correction-t0
+  kind: spot-bug
+  question: This Adam step function has a bug. Where?
+  code: |
+    def step(self, p, g):
+        b1, b2 = self.betas
+        self.m = b1 * self.m + (1 - b1) * g
+        self.v = b2 * self.v + (1 - b2) * g * g
+        m_hat = self.m / (1 - b1 ** self.t)
+        v_hat = self.v / (1 - b2 ** self.t)
+        self.t += 1                     # self.t starts at 0
+        return p - self.lr * m_hat / (math.sqrt(v_hat) + self.eps)
+  options:
+  - m should be updated after v
+  - The counter is increased after it is used, so the first step divides by 1 - b ** 0 = 0
+  - The step should add, not subtract
+  - eps must be added to v before the square root
+  answer: 1
+  explanation: Kingma and Ba increase t before computing the update, so the first step uses t = 1. Here the first call divides by zero; with a guard it would instead be off by one step for the whole run.
+  whyWrong:
+    "0": m and v are independent; their order does not matter.
+    "2": Gradient descent subtracts the step.
+    "3": In Adam eps is added after the square root.
+- id: spot-bug-clip-per-tensor
+  kind: spot-bug
+  question: This is meant to match clip_grad_norm_. What is wrong?
+  code: |
+    def clip(grads, max_norm):
+        out = []
+        for tensor in grads:
+            n = math.sqrt(sum(x * x for x in tensor))
+            coef = min(max_norm / (n + 1e-6), 1.0)
+            out.append([x * coef for x in tensor])
+        return out
+  options:
+  - The epsilon should be 1e-8
+  - min should be max
+  - It clips each tensor by its own norm instead of one global norm, which changes the direction of the overall update, and it does not return the total norm
+  - Nothing; this is the same rule
+  answer: 2
+  explanation: clip_grad_norm_ treats all gradients as one vector, computes one total norm and applies one coefficient, then returns the total norm. Per-tensor clipping is a different (and direction-changing) rule.
+  whyWrong:
+    "0": PyTorch documents 1e-6 in the coefficient.
+    "1": max would scale small gradients up.
+    "3": The per-tensor norm is not the global norm.

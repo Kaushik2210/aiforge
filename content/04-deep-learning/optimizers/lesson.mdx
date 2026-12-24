@@ -1,0 +1,538 @@
+---
+id: optimizers
+title: "Optimizers: momentum, Adam, AdamW"
+realm: 4
+zone: Deep learning foundations
+prerequisites: [gradient-descent, neural-networks]
+estimatedMinutes: 180
+verifiedOn: 2026-12-24
+tiers: [L1, L2, L3, L4, L5]
+skipTiers: []
+coreFundamentals:
+  - "An optimizer turns gradients into parameter updates. Plain SGD uses one learning rate for every direction, so it zigzags in narrow valleys (ill-conditioning) and keeps bouncing around a minimum when gradients are noisy."
+  - "Momentum keeps a running buffer of past gradients, b = mu * b + g, and steps along it. Agreeing gradients add up to about lr / (1 - mu); alternating ones cancel. Nesterov steps along g + mu * b instead. PyTorch's form keeps lr outside the buffer, unlike Sutskever et al."
+  - "Adaptive methods give each parameter its own step size. AdaGrad divides by the root of the sum of squared gradients, RMSProp by a running average of them, and Adam combines an RMSProp-style denominator with momentum, plus bias correction because both averages start at zero."
+  - "Adam's update is p -= lr * m_hat / (sqrt(v_hat) + eps) with t starting at 1. Its first step is about lr in every coordinate, and the update does not change if all gradients are scaled by a constant."
+  - "An L2 penalty adds wd * p to the gradient; weight decay shrinks p directly. They match for plain SGD but not for Adam, where the L2 term is rescaled per parameter. AdamW decouples them: p *= 1 - lr * wd, then the Adam step on the raw gradient."
+  - "Learning-rate schedules (warmup, step decay, cosine, linear decay) change lr over training, and in PyTorch the scheduler is stepped after the optimizer. Gradient clipping by global norm caps the size of the whole update without changing its direction."
+coreComplexity:
+  - "Per step, SGD, momentum, Adam and AdamW all cost O(P) arithmetic for P parameters, a handful of multiply-adds each, which is small next to the forward and backward passes."
+  - "Optimizer state: SGD keeps nothing, momentum keeps one buffer (P numbers), Adam and AdamW keep two (2P). In fp32, Adam's state alone is 8 bytes per parameter, so about 8 GB for a billion parameters."
+  - "A schedule costs O(1) per step: one closed-form formula. Clipping by global norm needs one pass over all gradients to compute the norm and one more to scale them, O(P)."
+  - "Full second-order methods need a P by P matrix, O(P^2) memory, which is impossible for large networks; methods such as Shampoo keep one smaller preconditioner per tensor dimension instead."
+  - "Momentum remembers roughly 1 / (1 - mu) steps; Adam's v remembers roughly 1 / (1 - beta2) steps, about 1000 for beta2 = 0.999, which is why its estimates are poor at the start without bias correction."
+explainItBack:
+  prompt: "In 5 to 7 sentences, explain to a classmate why we use something better than plain SGD, and how Adam and AdamW work. Use the words momentum, ill-conditioned, bias correction, epsilon, weight decay, warmup and clipping."
+  rubric:
+    - "Explains that plain SGD uses one learning rate for every direction, so it zigzags in ill-conditioned valleys and is noisy, and that momentum averages past gradients to speed up consistent directions and damp oscillation."
+    - "Describes Adam as momentum (m) plus a per-parameter scale from the running mean of squared gradients (v), with bias correction because both start at zero, and eps added after the square root."
+    - "Explains that AdamW shrinks the weights directly instead of adding an L2 term to the gradient, and why that differs under Adam."
+    - "Mentions a schedule (for example warmup then cosine decay, stepped after the optimizer) and clipping by global norm to cap rare huge gradients."
+miniGame: none-yet
+bossId: optimizers-boss
+---
+
+# Optimizers: momentum, Adam, AdamW
+
+> **Realm 4, Deep Learning.** Guide: *Mira*, the lantern-bearer (an original
+> AIForge character). "You have learned to read the slope," Mira says. "Now learn
+> to walk it well: carry speed through the long valleys, take small careful steps
+> on the cliffs, and slow down as you near the camp."
+
+In [Gradient descent](/quests/gradient-descent/) you met the update rule, the
+learning rate and why too large a rate diverges. This quest does **not** repeat
+that; go back there for plain gradient descent and the stability limit. In
+[Neural networks from scratch](/quests/neural-networks/) you wrote the training
+loop and an L2 weight-decay rule for SGD. Here we replace the one-line
+`p -= lr * g` at the heart of that loop with the optimizers people actually use,
+and add the two tools that sit next to them: learning-rate schedules and gradient
+clipping (whose motivation, exploding gradients, you met in
+[Backpropagation](/quests/backpropagation/)).
+
+<Callout type="note" title="Honest about the browser">
+The code editor on this site runs Python in your browser (Pyodide). It has no
+NumPy and no PyTorch, so the challenges use plain Python lists of floats. That is
+slow but exact. PyTorch samples in this lesson are read-only and marked
+*NOT RUNNABLE HERE*; their outputs are not shown because they were not run for
+this lesson. The plain Python snippets were run, and their printed output is shown
+in comments.
+</Callout>
+
+---
+
+## L1. Intuition
+
+**Plain SGD walks with no memory.** Every step it looks at the slope under its
+feet and moves a fixed multiple of it. That works on a round bowl. Real loss
+surfaces are more like long, narrow ravines: very steep across, almost flat
+along. The steep walls force a small learning rate (or the walker bounces from
+wall to wall and flies out), and with that small rate the walk along the gentle
+floor takes forever. The gradient descent quest called this *ill-conditioning*.
+
+**Mini-batches add noise.** Each step uses a gradient from a small batch, so the
+direction wobbles. Near the bottom the walker never settles; it keeps hopping
+around in a little cloud. Making the learning rate smaller over time shrinks the
+cloud.
+
+**Momentum is a heavy ball.** Instead of a walker, roll a ball. It keeps some of
+its speed, so on the valley floor, where the slope always points the same way, it
+speeds up. Across the valley the slope flips sign every step, and those pushes
+cancel, so the zigzag dies down. CS231n suggests thinking of the momentum number
+as friction rather than as mass.
+
+**Adaptive methods give every parameter its own pace.** A parameter whose
+gradients are always huge gets smaller steps; one with tiny, rare gradients gets
+bigger ones. Adam combines this with momentum, and it became the default for a lot
+of deep learning.
+
+**Weight decay and schedules are the walking plan.** Weight decay gently pulls
+every weight towards zero, a preference for simpler models. A schedule says how
+big the steps should be at each point in the trip: start gently (warmup), go at
+full speed, then slow down near the end (decay).
+
+<Callout type="tip" title="Mira's rule of thumb">
+Before you change the optimizer, make sure plain SGD with a small learning rate
+can overfit one tiny batch. If it cannot, the bug is not in the optimizer.
+</Callout>
+
+---
+
+## L2. Mechanics
+
+### The ravine, in numbers
+
+Take the valley $f(x, y) = \tfrac{1}{2}(x^2 + 50 y^2)$. Its curvature is 1 along
+`x` and 50 along `y`, so plain gradient descent is stable only for `lr` below
+2 / 50 = 0.04 (the stability rule from the gradient descent quest). Start at
+`(10, 1)` and run 100 steps:
+
+```python
+# plain Python
+def grad(x, y):
+    return x, 50 * y
+
+def run(lr, mu, steps=100):
+    x, y, bx, by = 10.0, 1.0, None, None
+    for _ in range(steps):
+        gx, gy = grad(x, y)
+        if mu:
+            bx = gx if bx is None else mu * bx + gx
+            by = gy if by is None else mu * by + gy
+            gx, gy = bx, by
+        x, y = x - lr * gx, y - lr * gy
+    return round(x, 4), round(y, 4)
+
+print("plain GD, lr 0.035:", run(0.035, 0.0))      # (0.2836, 0.0)
+print("plain GD, lr 0.041:", run(0.041, 0.0))      # (0.152, 131.5013)
+print("momentum 0.9, lr 0.035:", run(0.035, 0.9))  # (0.0451, 0.0042)
+```
+
+With `lr = 0.035` plain descent has solved the steep `y` direction but is still at
+`x = 0.28` on the flat one. Raise the rate just past the limit and `y` explodes.
+Momentum with the same safe rate gets about six times closer along `x`.
+
+### Momentum (heavy ball) and Nesterov
+
+Polyak's heavy-ball method, in the form PyTorch implements, is
+
+$$
+b_t = \mu\, b_{t-1} + g_t, \qquad \theta_t = \theta_{t-1} - \eta\, b_t,
+$$
+
+with the buffer set to the gradient itself on the first step ($b_1 = g_1$), so
+the first step equals plain SGD. If the gradient stays the same, the buffer is a
+geometric series that tends to $g / (1 - \mu)$:
+
+```python
+# plain Python
+p, buf, lr, mu = 0.0, None, 0.1, 0.9
+for g in [1.0, 1.0, 1.0]:
+    buf = g if buf is None else mu * buf + g
+    p = p - lr * buf
+    print(round(p, 3))       # -0.1, then -0.29, then -0.561
+
+buf = None
+for _ in range(200):
+    buf = 1.0 if buf is None else 0.9 * buf + 1.0
+print(round(buf, 2))         # 10.0
+```
+
+So with $\mu = 0.9$ the effective learning rate on a steady slope is about ten
+times `lr`, and the buffer remembers roughly the last $1/(1-\mu) = 10$ gradients
+(D2L). Gradients that alternate in sign partly cancel instead. Typical values in
+CS231n are 0.5, 0.9, 0.95 and 0.99, sometimes increased during training.
+
+<Step prompt="With mu = 0.99, roughly how many times larger than lr * g is the step on a long, steady slope?">
+About 100 times: 1 / (1 - 0.99) = 100. That is why raising momentum usually means
+lowering the learning rate.
+</Step>
+
+**PyTorch is not Sutskever et al.** The PyTorch SGD docs note that their version
+keeps the learning rate outside the buffer, $v = \mu v + g$ then
+$p \mathrel{-}= \eta v$, while Sutskever et al. (2013) put it inside,
+$v = \mu v + \eta g$ then $p \mathrel{-}= v$. With a fixed rate the two give the same
+path. They differ when a scheduler changes the rate: in PyTorch's form the new rate
+instantly rescales the whole accumulated step. The `optimizer-steps` tests check
+this.
+
+**Nesterov momentum** looks ahead. CS231n describes it as evaluating the gradient
+at the point the momentum is about to carry you to; Hinton's lecture 6 slides
+credit the "jump first, then correct" form to Sutskever. PyTorch implements it
+without a second gradient evaluation: after updating the buffer it steps along
+$g + \mu b_t$ instead of $b_t$. It is only allowed when momentum is non-zero.
+
+### AdaGrad and RMSProp
+
+**AdaGrad** (Duchi, Hazan and Singer, 2011) keeps, for every parameter, the sum of
+its squared gradients and divides the step by the square root of that sum. Rare
+but informative features, which get few gradients, keep large steps; the
+abstract calls them needles in haystacks. The catch is that the sum only grows,
+so the step keeps shrinking; D2L notes it decays like $O(t^{-1/2})$.
+
+**RMSProp** replaces the sum with a running average, so old gradients fade:
+
+$$
+s_t = \beta\, s_{t-1} + (1 - \beta)\, g_t^2, \qquad
+\theta_t = \theta_{t-1} - \frac{\eta}{\sqrt{s_t} + \epsilon}\, g_t .
+$$
+
+It has no paper of its own: it comes from Geoffrey Hinton's Coursera lecture 6e,
+which uses weights 0.9 and 0.1 and credits the idea to unpublished work by Tijmen
+Tieleman. Because $s$ starts at zero, the very first step is too big: with
+$\beta = 0.9$ it is $\eta / \sqrt{0.1}$, about $3.16\,\eta$ (D2L). Adam fixes this.
+
+### Adam
+
+Kingma and Ba (2014) combine a momentum-style first moment with an RMSProp-style
+second moment and correct both for starting at zero. For each parameter, with the
+step counter $t$ increased **before** the update so the first step has $t = 1$:
+
+$$
+\begin{aligned}
+m_t &= \beta_1 m_{t-1} + (1-\beta_1)\, g_t, &
+v_t &= \beta_2 v_{t-1} + (1-\beta_2)\, g_t^2, \\
+\hat m_t &= \frac{m_t}{1-\beta_1^{\,t}}, &
+\hat v_t &= \frac{v_t}{1-\beta_2^{\,t}}, \\
+\theta_t &= \theta_{t-1} - \eta\, \frac{\hat m_t}{\sqrt{\hat v_t} + \epsilon} .
+\end{aligned}
+$$
+
+The paper's defaults, also PyTorch's, are $\eta = 0.001$, $\beta_1 = 0.9$,
+$\beta_2 = 0.999$, $\epsilon = 10^{-8}$. Three things to notice:
+
+- **Bias correction.** At $t = 1$, $\hat m_1 = g_1$ and $\hat v_1 = g_1^2$ exactly.
+  Without it, the early averages are far too small, and $v$ (with its long memory,
+  about $1/(1-\beta_2) = 1000$ steps) is the worse one.
+- **The first step is about lr, whatever the gradient.** $\hat m_1/\sqrt{\hat v_1}$
+  is the sign of $g_1$:
+
+  ```python
+  # plain Python
+  import math
+  lr, b1, b2, eps = 0.01, 0.9, 0.999, 1e-8
+  for g in [1000.0, 0.001]:
+      m = (1 - b1) * g
+      v = (1 - b2) * g * g
+      m_hat, v_hat = m / (1 - b1), v / (1 - b2)
+      print(round(0.0 - lr * m_hat / (math.sqrt(v_hat) + eps), 4))   # -0.01, then -0.01
+  ```
+
+  More generally the paper notes the step is roughly bounded by $\eta$ and does not
+  change if every gradient is multiplied by a constant. This is also why warmup
+  helps Adam: on step one every coordinate moves by about `lr` (D2L).
+- **Where eps goes.** Outside the square root, $\sqrt{\hat v} + \epsilon$. It only
+  matters when $\sqrt{\hat v}$ is tiny. Putting it inside changes the numbers and
+  is one of the mutants your tests must catch.
+
+For large language models a smaller $\beta_2$ such as 0.95 is common (D2L cites
+GPT-3 training); D2L suggests values between 0.95 and 0.999 in practice.
+
+<Step prompt="In PyTorch's Adam, weight_decay = 0.01 and a parameter has value 10 with zero data gradient. Roughly how far does it move on the first step with lr = 0.1?">
+About 0.1, a full `lr`. The L2 term `0.01 * 10 = 0.1` becomes the gradient, and
+Adam's normalisation turns any first gradient into a step of size about `lr`.
+AdamW would instead multiply the weight by `1 - 0.1 * 0.01`, a move of only 0.01.
+</Step>
+
+### L2 penalty versus decoupled weight decay (AdamW)
+
+In the neural networks quest you added `wd * W` to the gradient. For plain SGD that
+is the same as shrinking the weights by a factor each step: Loshchilov and Hutter
+show the two are equivalent for SGD once the coefficient is rescaled by the
+learning rate. For adaptive methods they are **not** equivalent. With Adam, the
+L2 term passes through the division by $\sqrt{\hat v}$, so weights with large past
+gradients are regularised **less** than intended.
+
+Their fix, **AdamW**, decouples the decay from the gradient. In PyTorch's
+pseudocode:
+
+$$
+\theta \leftarrow \theta\,(1 - \eta \lambda), \quad\text{then the Adam update with the raw } g_t .
+$$
+
+The decay never enters $m$ or $v$. Defaults differ: PyTorch's `Adam` has
+`weight_decay = 0` (an L2 penalty when set), `AdamW` has `weight_decay = 0.01`.
+One detail when reading the paper: its Algorithm 2 scales the decay by a schedule
+multiplier, while PyTorch multiplies it by `lr`; the idea is the same.
+
+```python
+# plain Python
+import math
+b1, b2 = 0.9, 0.999
+p, lr, wd = 10.0, 0.1, 0.01
+g = 0.0 + wd * p                      # Adam: L2 term in the gradient
+m, v = (1 - b1) * g, (1 - b2) * g * g
+adam = p - lr * (m / (1 - b1)) / (math.sqrt(v / (1 - b2)) + 1e-8)
+adamw = p * (1 - lr * wd)             # AdamW: decay first, raw gradient is zero
+print(round(adam, 4), round(adamw, 4))   # 9.9 9.99
+```
+
+The paper also reports that the best weight decay depends on how long you train,
+and that Adam benefits from cosine annealing too.
+
+### Learning-rate schedules
+
+A schedule is a function from the step (or epoch) number to a learning rate.
+
+- **Step decay** (PyTorch `StepLR`): multiply by `gamma` every `step_size` epochs,
+  $\eta_e = \eta_0 \gamma^{\lfloor e / s \rfloor}$. The docs' example keeps 0.05
+  for epochs 0 to 29, then 0.005, then 0.0005. CS231n likes it for being easy to
+  interpret.
+- **Cosine annealing** (`CosineAnnealingLR`), whose documented closed form is
+  $\eta_t = \eta_{\min} + \tfrac12(\eta_0 - \eta_{\min})\big(1 + \cos(\pi t / T)\big)$.
+  It falls slowly at first, fastest in the middle and slowly again at the end.
+  SGDR (Loshchilov and Hutter, 2016) adds *warm restarts*: jump back up and start
+  a new cosine cycle.
+- **Linear decay** to zero, and **stable then decay** (hold the rate, then decay
+  at the end), are also common; D2L covers both.
+- **Warmup.** Start small and ramp up linearly over the first part of training.
+  Goyal et al. trained ImageNet with batches up to 8192 by scaling the learning
+  rate with the batch size and ramping it up gradually over 5 epochs; a constant
+  low warmup was not enough for their largest batches.
+
+```python
+# plain Python
+import math
+def cosine_lr(base, t, total, min_lr=0.0):
+    if t >= total:
+        return min_lr
+    return min_lr + 0.5 * (base - min_lr) * (1 + math.cos(math.pi * t / total))
+print([round(cosine_lr(0.1, t, 4), 4) for t in range(6)])
+# [0.1, 0.0854, 0.05, 0.0146, 0.0, 0.0]
+```
+
+**Order matters.** Since PyTorch 1.1.0 you call `optimizer.step()` **then**
+`scheduler.step()`. The other order skips the first value of the schedule.
+
+### Gradient clipping by global norm
+
+A single bad batch can produce a gradient many times larger than usual, and one
+step along it can undo hours of training. Clipping by **global norm** treats all
+gradients as one long vector:
+
+$$
+\lVert g \rVert = \sqrt{\textstyle\sum_i g_i^2}, \qquad
+g \leftarrow g \cdot \min\!\Big(\frac{c}{\lVert g \rVert + 10^{-6}},\ 1\Big).
+$$
+
+This is the rule documented for `clip_grad_norm_`, with its `1e-6`. The `min` with
+1 means small gradients are never scaled **up**, and one coefficient for
+everything keeps the update's direction. The function returns the norm measured
+before clipping, which is worth logging: spikes in it are an early warning.
+
+<Step prompt="Two gradient tensors are [3.0] and [4.0]. Clip by global norm with max_norm 1. What is the returned norm, and roughly what are the clipped gradients?">
+The norm is 5.0. Both are multiplied by 1 / (5 + 1e-6), giving about [0.6] and
+[0.8]. Clipping each tensor by its own norm would instead give [1.0] and [1.0], a
+different direction.
+</Step>
+
+### Where minitorch fits
+
+This repository's `packages/minitorch` has `optim.SGD(params, lr=0.1,
+momentum=0.0)` with `zero_grad()` and `step()`. Its velocity starts at zero and
+updates as `v = mu * v + g`, so its first step equals the gradient step, the same
+as PyTorch's buffer rule. It has no Adam, no weight decay option and no
+schedulers. After this quest's challenges you could add them to minitorch
+yourself.
+
+---
+
+## L3. Build it
+
+Two challenges, plain Python with parameters as flat lists of floats.
+
+1. **`optimizer-steps`**. Write `SGD` (momentum, Nesterov, L2 weight decay),
+   `Adam` (L2 weight decay in the gradient, as PyTorch's `Adam`) and `AdamW`
+   (decoupled decay), each with `step(params, grads)` returning a new list. The
+   tests compare several steps against a separate reference, check that the first
+   momentum step is plain SGD, that Adam's first step is about `lr` at any
+   gradient scale, that `eps` sits outside the square root, that `AdamW` and
+   `Adam` differ with the same `weight_decay`, that each instance has its own
+   state, that changing `opt.lr` between steps scales the whole step, that inputs
+   are never changed, and the `ValueError` cases.
+2. **`lr-schedules`**. Write `step_lr`, `cosine_lr`, `warmup_then_cosine` and
+   `clip_by_global_norm`. The tests check the StepLR example from the PyTorch
+   docs, cosine boundaries, monotonic decay and clamping after the end, the exact
+   warmup convention, `warmup = 0`, that small gradients are untouched, the
+   `1e-6` epsilon, zero gradients and the `ValueError` cases.
+
+<Callout type="tip" title="Read the spec twice">
+Both challenges pin down conventions that real libraries differ on: where the
+learning rate lives, when the step counter increases, what the first warmup
+step is. The starter files state each one. Most failed attempts follow the right
+idea with a different convention.
+</Callout>
+
+---
+
+## L4. Production reality
+
+In practice you use `torch.optim`. Realm 5 opens with a *PyTorch basics* quest;
+here is what transfers from this quest, based on the PyTorch 2.16 docs.
+
+### The torch.optim API
+
+| Optimizer | Defaults (2.16 docs) | State per parameter |
+| --- | --- | --- |
+| `SGD` | `lr=0.001, momentum=0, dampening=0, weight_decay=0, nesterov=False` | none, or one momentum buffer |
+| `Adam` | `lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0` | `exp_avg`, `exp_avg_sq`, a step count |
+| `AdamW` | `lr=0.001, betas=(0.9, 0.999), eps=1e-08, weight_decay=0.01` | the same as Adam |
+
+- `Adam`'s `weight_decay` is documented as an L2 penalty. It also has a
+  `decoupled_weight_decay` flag; with it set, the docs say it is equivalent to
+  `AdamW`.
+- Both have `amsgrad=False`; with it on, the denominator uses the running maximum
+  of `v` (see L5).
+- The overview page also lists RMSprop, Adagrad, NAdam, RAdam, Adafactor and Muon,
+  among others.
+
+### Parameter groups and what not to decay
+
+Instead of one iterable of parameters you can pass a list of dicts, each with a
+`params` key and its own options. The torch.optim docs show exactly the common
+case: biases in their own group with `weight_decay` 0. Many recipes also exempt
+normalisation gains (and some, D2L mentions OLMo 2, embeddings), decaying only
+the weight matrices. Treat this as common practice to check against the recipe
+you follow, not as a law.
+
+```python
+# NOT RUNNABLE HERE: PyTorch is not loaded in this site's browser runner.
+import torch
+
+decay, no_decay = [], []
+for name, p in model.named_parameters():
+    if not p.requires_grad:
+        continue
+    (no_decay if p.ndim < 2 else decay).append(p)   # biases and norm gains are 1-D
+
+opt = torch.optim.AdamW(
+    [{"params": decay, "weight_decay": 0.1},
+     {"params": no_decay, "weight_decay": 0.0}],
+    lr=3e-4, betas=(0.9, 0.95),
+)
+```
+
+The `ndim < 2` test is a shortcut that happens to catch biases and norm gains in
+most models; print the groups to check what landed where.
+
+### The loop, with a schedule, clipping and mixed precision
+
+```python
+# NOT RUNNABLE HERE: PyTorch is not loaded in this site's browser runner.
+warmup = torch.optim.lr_scheduler.LinearLR(opt, start_factor=0.01, total_iters=500)
+cosine = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=total_steps - 500)
+sched = torch.optim.lr_scheduler.SequentialLR(opt, [warmup, cosine], milestones=[500])
+scaler = torch.amp.GradScaler()
+
+for xb, yb in loader:
+    opt.zero_grad(set_to_none=True)
+    with torch.autocast(device_type="cuda", dtype=torch.float16):
+        loss = loss_fn(model(xb), yb)
+    scaler.scale(loss).backward()
+    scaler.unscale_(opt)                                  # before clipping
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+    scaler.step(opt)
+    scaler.update()
+    sched.step()                                          # after the optimizer
+```
+
+- `zero_grad(set_to_none=True)` is the default. It saves memory, and the docs note
+  that optimizers skip a parameter whose grad is `None` but do step one whose grad
+  is zero (momentum and weight decay still move it).
+- With mixed precision the gradients are scaled up; the AMP examples page says to
+  call `scaler.unscale_(optimizer)` before clipping, and only once per step.
+- TODO-VERIFY: this sample's `LinearLR`, `SequentialLR`, `GradScaler` and
+  `autocast` signatures were not re-read from their own doc pages for this lesson
+  (the overview page confirms that schedulers can be chained, and the AMP page
+  gives the unscale, clip, step, update order). Check them before copying.
+
+### Optimizer state is real memory
+
+In fp32 a parameter costs 4 bytes, its gradient 4 more, and Adam's two buffers 8
+more: about 16 bytes per parameter before activations. D2L's example: a billion
+parameters need about 8 GB for Adam's state alone. That is one reason for
+optimizers that keep less state (Lion keeps a single buffer) and for sharding optimizer state across devices.
+
+### Saving and resuming
+
+`optimizer.state_dict()` holds the buffers and step counts plus each group's
+options; `load_state_dict` restores them. The `LambdaLR` docs advise saving the
+scheduler state together with the optimizer state. Resume with only the model
+weights and Adam restarts from zero moments and $t = 1$, warmup runs again, and the
+loss usually jumps.
+
+### A checklist before a long run
+
+- Optimizer, learning rate, betas, eps and weight decay written down, with the
+  source recipe.
+- Parameter groups printed: which parameters decay and which do not.
+- Learning-rate curve plotted from a dry run, with `scheduler.step()` after
+  `optimizer.step()` and the schedule counting steps or epochs as intended.
+- Gradient norm logged every step; clipping value chosen from its typical size.
+- Checkpoints include model, optimizer and scheduler state.
+
+---
+
+## L5. Frontier
+
+A map, not a manual. These are research results read as abstracts; check the
+papers before relying on them.
+
+**AMSGrad.** Reddi, Kale and Kumar (ICLR 2018) give a simple convex problem where
+Adam does not converge and trace it to the exponential moving average forgetting
+large, informative gradients too quickly. Their fix keeps a long-term memory, in
+practice the running maximum of `v`, and is available as `amsgrad=True` in PyTorch.
+D2L notes that the counterexample needs a small $\beta_2$, and that values between 0.95 and 0.999 are what people use in practice.
+
+**Lion.** Chen and colleagues (2023) searched over programs for optimizers and
+found Lion, which keeps only a momentum buffer and uses a **sign** update, so
+every coordinate moves by the same amount. It needs a smaller learning rate than Adam, and it uses less memory. The
+abstract reports gains on image classification and language tasks and says the
+advantage grows with batch size. These are the authors' claims.
+
+**Shampoo and Muon.** Shampoo (Gupta, Koren and Singer, 2018) keeps one
+preconditioner per tensor dimension instead of a full second-order matrix, with
+per-step runtime the abstract calls comparable to SGD and Adam. Muon is a newer
+optimizer for matrix parameters; Liu and colleagues (2025) report that adding
+weight decay and a per-parameter update scale made it work at scale, with about
+twice the compute efficiency of AdamW in their experiments. TODO-VERIFY: Muon's
+exact update rule from its original description, which was not read for this
+lesson.
+
+**Schedule-Free.** Defazio and colleagues (2024) propose optimizers that need no
+stopping time chosen in advance, by unifying scheduling and iterate averaging,
+without extra hyperparameters. The abstract reports a win in the MLCommons 2024
+AlgoPerf self-tuning track.
+
+**Open questions to carry forward.** Why does Adam generalise differently from
+SGD on some tasks? How should the learning rate, warmup and weight decay change as
+models and batches grow? The next quest, on attention and transformers, trains
+models where AdamW with warmup and decay is the usual starting point.
+
+---
+
+## Game
+
+No mini-game yet for this quest. For practice, take the ravine example above and
+find, by trying, the largest momentum value that still converges at
+`lr = 0.035`. Then predict, before running, what happens to Adam on the same
+valley with `lr = 0.1`.
