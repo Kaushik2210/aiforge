@@ -76,7 +76,8 @@ test("the skills page also shows the tree as layered text, hidden from assistive
   await expect(tree).toContainText("[*] Backpropagation");
   await expect(tree).toContainText("[*] Neural networks from scratch");
   await expect(tree).toContainText("[*] Optimizers: momentum, Adam, AdamW");
-  await expect(tree).toContainText("[ ] Attention and transformers");
+  await expect(tree).toContainText("[*] Attention and transformers");
+  await expect(tree).toContainText("[ ] PyTorch basics");
   await expect(tree).toContainText("<= Python basics");
   for (const width of [375, 768]) {
     await page.setViewportSize({ width, height: 900 });
